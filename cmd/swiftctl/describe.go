@@ -74,6 +74,9 @@ func runDescribe(cmd *cobra.Command, args []string) error {
 	fmt.Fprintf(out, "\nSpec:\n")
 	fmt.Fprintf(out, "  Image:       %s\n", imageRef)
 	fmt.Fprintf(out, "  Kernel:      %s\n", kernelRef)
+	if guest.UsesBlankRootDisk() {
+		fmt.Fprintf(out, "  RootDisk:    blank\n")
+	}
 	fmt.Fprintf(out, "  GuestClass:  %s\n", guest.Spec.GuestClassRef.Name)
 	fmt.Fprintf(out, "  SeedProfile: %s\n", seedProfile)
 

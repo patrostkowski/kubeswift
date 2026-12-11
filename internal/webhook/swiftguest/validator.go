@@ -72,16 +72,20 @@ func validateSwiftGuest(g *swiftv1alpha1.SwiftGuest, allowedHostPaths []string) 
 	hasImage := spec.ImageRef != nil && spec.ImageRef.Name != ""
 	hasKernel := spec.KernelRef != nil && spec.KernelRef.Name != ""
 	hasClone := spec.CloneFromSnapshot != nil
+	hasBlank := g.UsesBlankRootDisk()
 
-	// Exactly one boot source: imageRef, kernelRef, or cloneFromSnapshot.
 	sources := 0
-	for _, s := range []bool{hasImage, hasKernel, hasClone} {
+	for _, s := range []bool{hasImage, hasKernel, hasClone, hasBlank} {
 		if s {
 			sources++
 		}
 	}
 	if sources != 1 {
-		return fmt.Errorf("exactly one of spec.imageRef, spec.kernelRef, or spec.cloneFromSnapshot must be set")
+		return fmt.Errorf("exactly one of spec.imageRef, spec.kernelRef, spec.cloneFromSnapshot, or spec.blankRootDisk must be set")
+	}
+
+	if hasBlank && usesGPU(spec) {
+		return fmt.Errorf("spec.blankRootDisk is not supported with GPU passthrough (spec.gpuProfileRef / spec.gpuResourceClaim)")
 	}
 
 	if hasClone {

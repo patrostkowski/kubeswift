@@ -76,6 +76,7 @@ func TestBootSource(t *testing.T) {
 		{"image", swiftv1alpha1.SwiftGuestSpec{ImageRef: &corev1.LocalObjectReference{Name: "img"}}, "image/img"},
 		{"kernel", swiftv1alpha1.SwiftGuestSpec{KernelRef: &corev1.LocalObjectReference{Name: "k"}}, "kernel/k"},
 		{"clone", swiftv1alpha1.SwiftGuestSpec{CloneFromSnapshot: &swiftv1alpha1.CloneFromSnapshotSource{SnapshotRef: corev1.LocalObjectReference{Name: "snap"}}}, "clone/snap"},
+		{"blank", swiftv1alpha1.SwiftGuestSpec{BlankRootDisk: &swiftv1alpha1.BlankRootDiskSource{}}, "blank"},
 		{"none", swiftv1alpha1.SwiftGuestSpec{}, ""},
 	}
 	for _, tc := range cases {

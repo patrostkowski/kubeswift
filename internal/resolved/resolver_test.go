@@ -741,3 +741,84 @@ func TestResolve_FailsWhenRootDiskFormatIncompatibleWithImageFormat(t *testing.T
 		t.Error("ResolutionError.Reason must be non-empty")
 	}
 }
+
+func blankBootFixture(sharedBase bool) (*swiftv1alpha1.SwiftGuestClass, *swiftv1alpha1.SwiftGuest) {
+	guestClass := &swiftv1alpha1.SwiftGuestClass{
+		ObjectMeta: metav1.ObjectMeta{Name: "gc"},
+		Spec: swiftv1alpha1.SwiftGuestClassSpec{
+			CPU:            resource.MustParse("2"),
+			Memory:         resource.MustParse("2Gi"),
+			RootDisk:       swiftv1alpha1.RootDiskSpec{Size: resource.MustParse("20Gi"), Format: swiftv1alpha1.DiskFormatRaw},
+			SharedBaseDisk: sharedBase,
+		},
+	}
+	guest := &swiftv1alpha1.SwiftGuest{
+		ObjectMeta: metav1.ObjectMeta{Name: "pxe", Namespace: "ns"},
+		Spec: swiftv1alpha1.SwiftGuestSpec{
+			BlankRootDisk: &swiftv1alpha1.BlankRootDiskSource{},
+			GuestClassRef: corev1.LocalObjectReference{Name: "gc"},
+		},
+	}
+	return guestClass, guest
+}
+
+func TestResolve_BlankRootDisk(t *testing.T) {
+	guestClass, guest := blankBootFixture(false)
+	guest.Spec.OSType = swiftv1alpha1.OSTypeWindows
+	c := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(guestClass).Build()
+
+	rg, err := NewResolver(c).Resolve(context.Background(), guest)
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	if !rg.RootDisk.Blank {
+		t.Error("RootDisk.Blank = false, want true")
+	}
+	if rg.HasKernel() {
+		t.Error("a blank root disk is a disk boot, not a kernel boot")
+	}
+	if rg.PreparedImage.Ready || rg.PreparedImage.PVCName != "" {
+		t.Errorf("PreparedImage = %+v, want empty: there is no image", rg.PreparedImage)
+	}
+	if got := rg.RootDisk.Size.String(); got != "20Gi" {
+		t.Errorf("RootDisk.Size = %s, want the class size 20Gi", got)
+	}
+	if rg.OSType != string(swiftv1alpha1.OSTypeWindows) {
+		t.Errorf("OSType = %q, want the guest's windows", rg.OSType)
+	}
+}
+
+func TestResolve_BlankRootDiskRejections(t *testing.T) {
+	cases := []struct {
+		name       string
+		sharedBase bool
+		mutate     func(*swiftv1alpha1.SwiftGuest)
+		want       string
+	}{
+		{name: "sharedBaseDisk class", sharedBase: true, want: "sharedBaseDisk"},
+		{name: "with imageRef", mutate: func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.ImageRef = &corev1.LocalObjectReference{Name: "img"}
+		}, want: "exactly one of imageRef, kernelRef or blankRootDisk"},
+		{name: "with kernelRef", mutate: func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.KernelRef = &corev1.LocalObjectReference{Name: "k"}
+		}, want: "exactly one of imageRef, kernelRef or blankRootDisk"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			guestClass, guest := blankBootFixture(tc.sharedBase)
+			if tc.mutate != nil {
+				tc.mutate(guest)
+			}
+			c := fake.NewClientBuilder().WithScheme(testScheme()).WithObjects(guestClass).Build()
+
+			_, err := NewResolver(c).Resolve(context.Background(), guest)
+			var re *ResolutionError
+			if !errors.As(err, &re) || !strings.Contains(re.Reason, tc.want) {
+				t.Fatalf("err = %v, want a ResolutionError containing %q", err, tc.want)
+			}
+			if re.Waiting {
+				t.Error("a misconfigured boot source must fail, not wait")
+			}
+		})
+	}
+}

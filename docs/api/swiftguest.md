@@ -1,6 +1,6 @@
 # SwiftGuest
 
-A SwiftGuest is **one VM instance**. It boots via one of two paths: disk boot (using SwiftImage) or kernel boot (using SwiftKernel). The `imageRef` and `kernelRef` fields are mutually exclusive. GPU passthrough is available via `gpuProfileRef` (combinable with `imageRef` but not `kernelRef`).
+A SwiftGuest is **one VM instance**. It boots via disk boot (using SwiftImage), kernel boot (using SwiftKernel), or a blank root disk (UEFI firmware on an empty disk, for guests that install their own OS). The `imageRef`, `kernelRef` and `blankRootDisk` fields are mutually exclusive. GPU passthrough is available via `gpuProfileRef` (combinable with `imageRef` but not `kernelRef`).
 
 **API:** `swift.kubeswift.io/v1alpha1` · **Short name:** `sg`
 
@@ -19,6 +19,12 @@ A SwiftGuest is **one VM instance**. It boots via one of two paths: disk boot (u
 3. Apply `config/rbac/` in the namespace.
 4. Create SwiftGuest with `kernelRef`; controller creates pod with hostPath volume and nodeSelector.
 
+### Blank root disk boot
+
+1. Make sure the guest can reach a network boot server (DHCP + PXE/iPXE), or attach an installer another way.
+2. Create SwiftGuest with `blankRootDisk: {}`; the controller creates an empty root disk PVC, prepares it with a one-shot Job, then starts the launcher.
+3. The firmware finds no bootable disk and falls through to PXE on the guest's NICs. Once the OS is installed, the guest boots it from the disk.
+
 ### GPU boot
 
 1. Label GPU nodes with `kubeswift.io/gpu-node=true` and deploy Discovery DaemonSet.
@@ -32,6 +38,7 @@ A SwiftGuest is **one VM instance**. It boots via one of two paths: disk boot (u
 |-------|----------|-------------|
 | `imageRef.name` | Yes* | SwiftImage name (same namespace) — disk boot |
 | `kernelRef.name` | Yes* | SwiftKernel name (same namespace) — kernel boot |
+| `blankRootDisk` | Yes* | Boot UEFI firmware from a new, empty root disk (`{}`). Size from the class `rootDisk.size`, PVC settings from `storage`; with no storage class set, the cluster default class is used |
 | `kernelCmdline` | No | Kernel command line override (kernel boot only); overrides SwiftKernel default |
 | `guestClassRef.name` | Yes | SwiftGuestClass name (cluster-scoped) |
 | `seedProfileRef.name` | No | SwiftSeedProfile for cloud-init (disk boot only) |
@@ -40,7 +47,7 @@ A SwiftGuest is **one VM instance**. It boots via one of two paths: disk boot (u
 | `dataDiskRefs[]` | No | Secondary data disks (blank, image-backed, or attached PVC). See **[Data disks](data-disks.md)**. |
 | `runPolicy` | No | `Running` (default), `Stopped`, `RestartOnFailure`, `Always` |
 
-*Exactly one of `imageRef` or `kernelRef` must be set. `gpuProfileRef` can combine with `imageRef` but not `kernelRef`. Data disks are independent and work with any boot path.
+*Exactly one of `imageRef`, `kernelRef`, `cloneFromSnapshot` or `blankRootDisk` must be set. `gpuProfileRef` can combine with `imageRef` but not `kernelRef` or `blankRootDisk`. `blankRootDisk` cannot use a `sharedBaseDisk` class. Data disks are independent and work with any boot path.
 
 > **For an empty volume, use a blank data disk — not an OS image.** The #1
 > data-disk case ("give me a blank 100Gi volume for my database") is a
@@ -85,6 +92,26 @@ spec:
   kernelCmdline: "console=ttyS0 root=/dev/ram0 rdinit=/init"
   runPolicy: Running
 ```
+
+### Blank root disk example
+
+```yaml
+apiVersion: swift.kubeswift.io/v1alpha1
+kind: SwiftGuest
+metadata:
+  name: pxe-host
+  namespace: default
+spec:
+  blankRootDisk: {}
+  guestClassRef:
+    name: default
+  storage:
+    volumeMode: Filesystem
+  runPolicy: Running
+```
+
+> A guest whose only NIC is on a NAD without IPAM (an external DHCP/PXE server on that network) does not start yet:
+> the launcher still expects a primary NIC it serves DHCP on. Support for that layout is planned.
 
 ### GPU boot example
 

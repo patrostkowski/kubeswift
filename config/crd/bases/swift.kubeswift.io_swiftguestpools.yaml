@@ -216,6 +216,14 @@ spec:
                   spec:
                     description: Spec is the SwiftGuestSpec for each replica.
                     properties:
+                      blankRootDisk:
+                        description: |-
+                          BlankRootDisk boots UEFI firmware from a new, empty root disk instead of
+                          an image, for guests that install their own OS (e.g. over PXE). The disk
+                          is sized by SwiftGuestClass rootDisk.size and its PVC follows
+                          spec.storage. Mutually exclusive with imageRef, kernelRef,
+                          cloneFromSnapshot and GPU passthrough.
+                        type: object
                       cloneFromSnapshot:
                         description: |-
                           CloneFromSnapshot boots this guest as a clone of a SwiftSnapshot (Tier B

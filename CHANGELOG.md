@@ -6,6 +6,19 @@ All notable changes to KubeSwift are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- `spec.blankRootDisk` boot source on SwiftGuest: UEFI firmware boots a new,
+  empty root disk instead of an image, for guests that install their own OS
+  over PXE (first step of the SwiftBMC work for PXE-provisioned "bare metal"
+  guests). The root PVC is sized by the class `rootDisk.size`, follows
+  `spec.storage` (no storage class means the cluster default), and is prepared
+  once by a `swiftguest-rootblank-<guest>` Job: a sparse `image.raw` on
+  Filesystem, a zeroed first and last MiB on Block. It follows the same
+  seed-record and ownership rules as cloned root disks. Not supported with GPU
+  passthrough or a `sharedBaseDisk` class. `kubeswift_guests_by_boot_source`
+  gains `source="blank"`. Docs: docs/api/swiftguest.md
+
 ## [v0.31.0] — 2026-12-11
 
 Hot-plugged volumes grow up (#645 phases 2 and 3): a guest with hot-plugged ReadWriteMany Block volumes can be live-migrated, and a Kubernetes cluster running inside SwiftGuests can have persistent volumes from the infrastructure cluster's storage through the new tenant CSI driver `csi.kubeswift.io`.

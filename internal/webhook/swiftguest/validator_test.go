@@ -74,6 +74,55 @@ func TestValidate_BootSourceExclusivity(t *testing.T) {
 	}), testAllowAllHostPaths), "exactly one of spec.imageRef")
 }
 
+func TestValidate_BlankRootDisk(t *testing.T) {
+	blankGuest := func(mut func(*swiftv1alpha1.SwiftGuest)) *swiftv1alpha1.SwiftGuest {
+		return guest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.ImageRef = nil
+			g.Spec.BlankRootDisk = &swiftv1alpha1.BlankRootDiskSource{}
+			if mut != nil {
+				mut(g)
+			}
+		})
+	}
+	cases := []struct {
+		name    string
+		guest   *swiftv1alpha1.SwiftGuest
+		wantErr string
+	}{
+		{name: "alone", guest: blankGuest(nil)},
+		{name: "with a seed profile", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.SeedProfileRef = &corev1.LocalObjectReference{Name: "seed"}
+		})},
+		{name: "with imageRef", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.ImageRef = &corev1.LocalObjectReference{Name: "img"}
+		}), wantErr: "spec.blankRootDisk must be set"},
+		{name: "with kernelRef", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.KernelRef = &corev1.LocalObjectReference{Name: "k"}
+		}), wantErr: "spec.blankRootDisk must be set"},
+		{name: "with cloneFromSnapshot", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.CloneFromSnapshot = &swiftv1alpha1.CloneFromSnapshotSource{SnapshotRef: corev1.LocalObjectReference{Name: "snap"}}
+		}), wantErr: "spec.blankRootDisk must be set"},
+		{name: "with gpuProfileRef", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.GPUProfileRef = &corev1.LocalObjectReference{Name: "gpu"}
+		}), wantErr: "not supported with GPU passthrough"},
+		{name: "with gpuResourceClaim", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.GPUResourceClaim = &swiftv1alpha1.GPUResourceClaimSpec{ResourceClaimName: "claim"}
+		}), wantErr: "not supported with GPU passthrough"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateSwiftGuest(tc.guest, testAllowAllHostPaths)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("want valid, got %v", err)
+				}
+				return
+			}
+			errContains(t, err, tc.wantErr)
+		})
+	}
+}
+
 func TestValidate_OSType(t *testing.T) {
 	// default (unset) osType + imageRef: OK (no behaviour change for existing guests).
 	if err := validateSwiftGuest(guest(nil), testAllowAllHostPaths); err != nil {

@@ -137,6 +137,8 @@ type RootDisk struct {
 	// (→ maybeRootDiskFromOCI) on this even though PreparedImage is empty (no
 	// image was resolved).
 	FromOCI bool `json:"fromOCI,omitempty"`
+	// Blank marks an empty root disk with no source (spec.blankRootDisk).
+	Blank bool `json:"blank,omitempty"`
 }
 
 // Storage is the post-merge effective storage spec for controller-created

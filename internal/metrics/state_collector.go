@@ -353,7 +353,7 @@ func (c *StateCollector) collectGuests(ctx context.Context, ch chan<- prometheus
 	// 0 instead of an absent series.
 	byNSPhase := map[string]map[swiftv1alpha1.SwiftGuestPhase]int{}
 	byNode := map[[2]string]int{}
-	bySource := map[string]int{"image": 0, "kernel": 0, "clone": 0}
+	bySource := map[string]int{"image": 0, "kernel": 0, "clone": 0, "blank": 0}
 	for i := range list.Items {
 		g := &list.Items[i]
 		if byNSPhase[g.Namespace] == nil {
@@ -376,6 +376,8 @@ func (c *StateCollector) collectGuests(ctx context.Context, ch chan<- prometheus
 			bySource["kernel"]++
 		case g.Spec.ImageRef != nil:
 			bySource["image"]++
+		case g.UsesBlankRootDisk():
+			bySource["blank"]++
 		}
 	}
 	for ns, phases := range byNSPhase {

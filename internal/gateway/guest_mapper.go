@@ -55,6 +55,9 @@ func guestToProto(cluster string, g *swiftv1alpha1.SwiftGuest) *kubeswiftv1.Gues
 	return out
 }
 
+// bootSourceBlank is the boot source of a guest that boots an empty root disk.
+const bootSourceBlank = "blank"
+
 // bootSource summarises the guest's boot origin into one human string for the
 // inventory row (the three boot sources are mutually exclusive).
 func bootSource(g *swiftv1alpha1.SwiftGuest) string {
@@ -65,6 +68,8 @@ func bootSource(g *swiftv1alpha1.SwiftGuest) string {
 		return "kernel/" + g.Spec.KernelRef.Name
 	case g.Spec.CloneFromSnapshot != nil && g.Spec.CloneFromSnapshot.SnapshotRef.Name != "":
 		return "clone/" + g.Spec.CloneFromSnapshot.SnapshotRef.Name
+	case g.UsesBlankRootDisk():
+		return bootSourceBlank
 	default:
 		return ""
 	}

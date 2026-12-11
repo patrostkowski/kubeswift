@@ -43,9 +43,10 @@ func (r *resolver) Resolve(ctx context.Context, guest *swiftv1alpha1.SwiftGuest)
 
 	hasImage := guest.Spec.ImageRef != nil
 	hasKernel := guest.Spec.KernelRef != nil
+	hasBlank := guest.UsesBlankRootDisk()
 
-	if hasImage == hasKernel {
-		return nil, &ResolutionError{Reason: "exactly one of imageRef or kernelRef must be set"}
+	if countTrue(hasImage, hasKernel, hasBlank) != 1 {
+		return nil, &ResolutionError{Reason: "exactly one of imageRef, kernelRef or blankRootDisk must be set"}
 	}
 
 	// Fetch GuestClass (cluster-scoped)
@@ -56,9 +57,12 @@ func (r *resolver) Resolve(ctx context.Context, guest *swiftv1alpha1.SwiftGuest)
 
 	var rg *ResolvedGuest
 	var err error
-	if hasKernel {
+	switch {
+	case hasKernel:
 		rg, err = r.resolveKernelBoot(ctx, guest, guestClass)
-	} else {
+	case hasBlank:
+		rg, err = r.resolveBlankBoot(ctx, guest, guestClass)
+	default:
 		rg, err = r.resolveDiskBoot(ctx, guest, guestClass)
 	}
 	if err != nil {
@@ -137,14 +141,9 @@ func (r *resolver) resolveKernelBoot(ctx context.Context, guest *swiftv1alpha1.S
 		}
 	}
 
-	// Fetch SeedProfile if referenced
-	var seedProfile *seedv1alpha1.SwiftSeedProfile
-	if guest.Spec.SeedProfileRef != nil {
-		sp := &seedv1alpha1.SwiftSeedProfile{}
-		if err := r.client.Get(ctx, types.NamespacedName{Namespace: guest.Namespace, Name: guest.Spec.SeedProfileRef.Name}, sp); err != nil {
-			return nil, notFound("SwiftSeedProfile not found: ", guest.Spec.SeedProfileRef.Name, err)
-		}
-		seedProfile = sp
+	seedProfile, err := r.fetchSeedProfile(ctx, guest)
+	if err != nil {
+		return nil, err
 	}
 
 	rg := Merge(guest, guestClass, nil, seedProfile)
@@ -348,14 +347,9 @@ func (r *resolver) resolveDiskBoot(ctx context.Context, guest *swiftv1alpha1.Swi
 		}
 	}
 
-	// Fetch SeedProfile if referenced
-	var seedProfile *seedv1alpha1.SwiftSeedProfile
-	if guest.Spec.SeedProfileRef != nil {
-		sp := &seedv1alpha1.SwiftSeedProfile{}
-		if err := r.client.Get(ctx, types.NamespacedName{Namespace: guest.Namespace, Name: guest.Spec.SeedProfileRef.Name}, sp); err != nil {
-			return nil, notFound("SwiftSeedProfile not found: ", guest.Spec.SeedProfileRef.Name, err)
-		}
-		seedProfile = sp
+	seedProfile, err := r.fetchSeedProfile(ctx, guest)
+	if err != nil {
+		return nil, err
 	}
 
 	// Validate existence
@@ -372,4 +366,50 @@ func (r *resolver) resolveDiskBoot(ctx context.Context, guest *swiftv1alpha1.Swi
 	}
 
 	return rg, nil
+}
+
+// resolveBlankBoot resolves a UEFI disk boot from an empty root disk: no image
+// to fetch, so only the class and seed profile are merged.
+func (r *resolver) resolveBlankBoot(ctx context.Context, guest *swiftv1alpha1.SwiftGuest, guestClass *swiftv1alpha1.SwiftGuestClass) (*ResolvedGuest, error) {
+	if guestClass.Spec.SharedBaseDisk {
+		return nil, &ResolutionError{
+			Reason:           "spec.blankRootDisk cannot use a sharedBaseDisk SwiftGuestClass: there is no image to share",
+			AffectedResource: guestClass.Name,
+		}
+	}
+
+	seedProfile, err := r.fetchSeedProfile(ctx, guest)
+	if err != nil {
+		return nil, err
+	}
+
+	rg := Merge(guest, guestClass, nil, seedProfile)
+	rg.RootDisk.Blank = true
+	if guest.Spec.OSType != "" {
+		rg.OSType = string(guest.Spec.OSType)
+	}
+	return rg, nil
+}
+
+// fetchSeedProfile returns the guest's SwiftSeedProfile, or nil when it has none.
+func (r *resolver) fetchSeedProfile(ctx context.Context, guest *swiftv1alpha1.SwiftGuest) (*seedv1alpha1.SwiftSeedProfile, error) {
+	if guest.Spec.SeedProfileRef == nil {
+		return nil, nil
+	}
+	sp := &seedv1alpha1.SwiftSeedProfile{}
+	if err := r.client.Get(ctx, types.NamespacedName{Namespace: guest.Namespace, Name: guest.Spec.SeedProfileRef.Name}, sp); err != nil {
+		return nil, notFound("SwiftSeedProfile not found: ", guest.Spec.SeedProfileRef.Name, err)
+	}
+	return sp, nil
+}
+
+// countTrue returns how many of flags are set.
+func countTrue(flags ...bool) int {
+	n := 0
+	for _, f := range flags {
+		if f {
+			n++
+		}
+	}
+	return n
 }

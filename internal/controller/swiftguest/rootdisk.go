@@ -189,6 +189,10 @@ func (r *SwiftGuestReconciler) EnsureRootDiskClone(
 		return res, err
 	}
 
+	if rg.RootDisk.Blank {
+		return r.ensureBlankRootDisk(ctx, guest, rg)
+	}
+
 	cloneName := RootDiskCloneName(guest.Name)
 	sourcePVC := rg.PreparedImage.PVCName
 	targetSize := rg.RootDisk.Size
@@ -197,7 +201,7 @@ func (r *SwiftGuestReconciler) EnsureRootDiskClone(
 		return nil, fmt.Errorf("SwiftImage has no prepared PVC")
 	}
 	if targetSize.IsZero() {
-		targetSize = resource.MustParse("40Gi")
+		targetSize = defaultRootDiskSize
 	}
 
 	// A root disk SwiftRestore seeded from a VolumeSnapshot is the guest's disk

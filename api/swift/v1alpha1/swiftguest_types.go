@@ -135,6 +135,13 @@ type SwiftGuestSpec struct {
 	// class). (Snapshot Phase 4.)
 	// +optional
 	CloneFromSnapshot *CloneFromSnapshotSource `json:"cloneFromSnapshot,omitempty"`
+	// BlankRootDisk boots UEFI firmware from a new, empty root disk instead of
+	// an image, for guests that install their own OS (e.g. over PXE). The disk
+	// is sized by SwiftGuestClass rootDisk.size and its PVC follows
+	// spec.storage. Mutually exclusive with imageRef, kernelRef,
+	// cloneFromSnapshot and GPU passthrough.
+	// +optional
+	BlankRootDisk *BlankRootDiskSource `json:"blankRootDisk,omitempty"`
 	// DataDiskRef references a SwiftImage to attach as a secondary data disk.
 	// The referenced image must be in Ready state. The disk appears as /dev/vdb
 	// inside the guest. Works with all boot paths (disk, kernel, GPU).
@@ -417,6 +424,11 @@ func (g *SwiftGuest) UsesCloneFromSnapshot() bool {
 	return g.Spec.CloneFromSnapshot != nil && g.Spec.CloneFromSnapshot.SnapshotRef.Name != ""
 }
 
+// UsesBlankRootDisk reports whether this guest boots from an empty root disk.
+func (g *SwiftGuest) UsesBlankRootDisk() bool {
+	return g.Spec.BlankRootDisk != nil
+}
+
 // PrimaryInterface returns the guest's primary network interface, or nil when
 // the guest has no interfaces (the default single node-local NIC) or none
 // qualifies. The primary is the interface with Primary=true; if none is marked,
@@ -557,6 +569,10 @@ type DataDiskRef struct {
 	// +optional
 	AttachAsDisk bool `json:"attachAsDisk,omitempty"`
 }
+
+// BlankRootDiskSource selects an empty root disk as the boot source. It has no
+// fields yet: the size comes from the SwiftGuestClass, the PVC from spec.storage.
+type BlankRootDiskSource struct{}
 
 // BlankDiskSpec describes a blank (image-less), sized data disk. The
 // controller provisions a guest-owned PVC of the given size; nothing is
