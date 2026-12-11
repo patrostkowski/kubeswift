@@ -139,6 +139,11 @@ fn terminate_sandbox(
 
 /// Kills the hypervisor process. A sandbox's microVM has nothing to flush: its
 /// root is read-only and its writes are in guest memory.
+/// SIGKILLs the hypervisor this launcher started (rebootPolicy: Terminate).
+pub fn kill_hypervisor() -> Result<(), String> {
+    kill_vmm(VMM_PID.load(Ordering::SeqCst))
+}
+
 fn kill_vmm(pid: u32) -> Result<(), String> {
     if pid == 0 {
         return Err("no hypervisor process".to_string());

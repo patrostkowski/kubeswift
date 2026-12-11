@@ -63,6 +63,8 @@ type ResolvedGuest struct {
 	PrimaryNADGateway string `json:"primaryNADGateway,omitempty"`
 	// ExternalNetwork: the attached NADs, not in-pod DHCP, serve the guest's addresses.
 	ExternalNetwork bool `json:"externalNetwork,omitempty"`
+	// Boot is the firmware boot setup from spec.boot, or nil for the defaults.
+	Boot *runtimeintent.BootIntent `json:"boot,omitempty"`
 	// NetworkSpec is the SwiftGuest spec.network block (binding + declarative
 	// service ports). Nil preserves today's behavior (nat, no exposure).
 	NetworkSpec *swiftv1alpha1.GuestNetworkSpec `json:"networkSpec,omitempty"`
@@ -554,6 +556,9 @@ func (r *ResolvedGuest) GetNICs() []runtimeintent.NICIntent {
 // node-local (a primary-on-NAD guest is Model B and never sets it), so this is a
 // plain accessor. It is read at the intent TOP LEVEL (RuntimeIntent.PrimaryUDNInterface)
 // rather than per-NIC so it covers the default guest, whose intent has no nics array.
+// GetBoot returns the firmware boot setup, or nil for the defaults.
+func (r *ResolvedGuest) GetBoot() *runtimeintent.BootIntent { return r.Boot }
+
 // IsExternalNetwork reports whether the guest's network is managed outside KubeSwift.
 func (r *ResolvedGuest) IsExternalNetwork() bool { return r.ExternalNetwork }
 

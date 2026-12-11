@@ -4,6 +4,7 @@ import (
 	imagev1alpha1 "github.com/kubeswift-io/kubeswift/api/image/v1alpha1"
 	seedv1alpha1 "github.com/kubeswift-io/kubeswift/api/seed/v1alpha1"
 	swiftv1alpha1 "github.com/kubeswift-io/kubeswift/api/swift/v1alpha1"
+	"github.com/kubeswift-io/kubeswift/internal/runtimeintent"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
@@ -77,6 +78,7 @@ func Merge(
 	// Copy interfaces from SwiftGuest spec for multi-NIC support.
 	rg.Interfaces = guest.Spec.Interfaces
 	rg.ExternalNetwork = guest.UsesExternalNetwork()
+	rg.Boot = mergeBoot(guest)
 
 	// Copy the network binding + declarative service ports (service exposure).
 	rg.NetworkSpec = guest.Spec.Network
@@ -276,4 +278,15 @@ func mergePreparedImage(image *imagev1alpha1.SwiftImage) PreparedImage {
 		}
 	}
 	return pi
+}
+
+// mergeBoot returns the intent's boot setup, or nil when spec.boot keeps the
+// defaults so existing guests' intents do not change.
+func mergeBoot(guest *swiftv1alpha1.SwiftGuest) *runtimeintent.BootIntent {
+	device := guest.EffectiveBootDevice()
+	exitOnReboot := guest.EffectiveRebootPolicy() == swiftv1alpha1.RebootPolicyTerminate
+	if device == swiftv1alpha1.BootDeviceDisk && !exitOnReboot {
+		return nil
+	}
+	return &runtimeintent.BootIntent{Device: string(device), ExitOnReboot: exitOnReboot}
 }

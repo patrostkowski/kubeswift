@@ -19,6 +19,26 @@ use crate::intent::{FilesystemIntent, RuntimeIntent};
 /// Override with KUBESWIFT_VIRTIOFSD_BINARY.
 const DEFAULT_VIRTIOFSD_BINARY: &str = "/usr/libexec/virtiofsd";
 
+/// The read-only iPXE disk (GPT + ESP with EFI/BOOT/BOOTX64.EFI) baked into the
+/// launcher image next to CLOUDHV.fd.
+const IPXE_ESP_PATH: &str = "/usr/share/kubeswift-firmware/ipxe-esp.img";
+
+/// The iPXE disk for a spec.boot.device: Network guest, or None. A missing disk
+/// fails the launch: booting the root disk instead would hide the setting.
+fn network_boot_disk(intent: &RuntimeIntent) -> Result<Option<String>, String> {
+    if !intent.network_boot() {
+        return Ok(None);
+    }
+    if !Path::new(IPXE_ESP_PATH).exists() {
+        return Err(format!(
+            "boot.device is Network but the iPXE disk {} is missing from the launcher image",
+            IPXE_ESP_PATH
+        ));
+    }
+    log::info!("boot_device=Network ipxe_disk={}", IPXE_ESP_PATH);
+    Ok(Some(IPXE_ESP_PATH.to_string()))
+}
+
 /// Spawn a virtiofsd backend for one virtiofs share. Uses `--sandbox none`:
 /// the launcher pod IS the security boundary (the default `namespace` sandbox
 /// needs CAP_SYS_ADMIN, which KubeSwift containers do not have), and the
@@ -553,6 +573,7 @@ where
             seed_path: String::new(),
             serial_socket_path: Some(serial_socket_path.clone()),
             firmware_path: None,
+            network_boot_disk: None,
             tap_name,
             nics: ch_nics,
             kernel_path: Some(kb.kernel_path.clone()),
@@ -589,6 +610,7 @@ where
             seed_path,
             serial_socket_path: Some(serial_socket_path.clone()),
             firmware_path: Some("/usr/share/kubeswift-firmware/CLOUDHV.fd".to_string()),
+            network_boot_disk: network_boot_disk(intent)?,
             tap_name,
             nics: ch_nics,
             kernel_path: None,
@@ -656,6 +678,14 @@ where
     drop(events);
     let pid = child.id();
     crate::shutdown::set_vmm_pid(pid);
+    if intent.exit_on_reboot() {
+        match crate::migevents::stream() {
+            Some(stream) => crate::reboot::spawn_watch(stream),
+            None => {
+                log::warn!("rebootPolicy=Terminate without CH events; a reboot resets in place")
+            }
+        }
+    }
 
     // Wait for CH to create the API socket (signals VM is initialising)
     wait_for_socket(&runtime_dir.api_socket(), Duration::from_secs(30))?;

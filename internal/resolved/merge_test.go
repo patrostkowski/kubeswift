@@ -6,6 +6,7 @@ import (
 	imagev1alpha1 "github.com/kubeswift-io/kubeswift/api/image/v1alpha1"
 	seedv1alpha1 "github.com/kubeswift-io/kubeswift/api/seed/v1alpha1"
 	swiftv1alpha1 "github.com/kubeswift-io/kubeswift/api/swift/v1alpha1"
+	"github.com/kubeswift-io/kubeswift/internal/runtimeintent"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -245,5 +246,33 @@ func TestMerge_ExternalNetwork(t *testing.T) {
 	nics := rg.GetNICs()
 	if len(nics) != 1 || nics[0].Primary || nics[0].MultusInterface != "net1" || nics[0].MAC != "52:54:00:00:10:01" {
 		t.Errorf("NICs = %+v, want one non-primary NIC on net1 with the pinned MAC", nics)
+	}
+}
+
+func TestMerge_Boot(t *testing.T) {
+	guestClass := &swiftv1alpha1.SwiftGuestClass{Spec: swiftv1alpha1.SwiftGuestClassSpec{CPU: resource.MustParse("2"), Memory: resource.MustParse("2Gi"), RootDisk: swiftv1alpha1.RootDiskSpec{Size: resource.MustParse("10Gi"), Format: swiftv1alpha1.DiskFormatRaw}}}
+	cases := []struct {
+		name string
+		boot *swiftv1alpha1.GuestBootSpec
+		want *runtimeintent.BootIntent
+	}{
+		{name: "unset keeps the intent unchanged"},
+		{name: "explicit defaults keep the intent unchanged", boot: &swiftv1alpha1.GuestBootSpec{Device: swiftv1alpha1.BootDeviceDisk, RebootPolicy: swiftv1alpha1.RebootPolicyReset}},
+		{name: "network", boot: &swiftv1alpha1.GuestBootSpec{Device: swiftv1alpha1.BootDeviceNetwork},
+			want: &runtimeintent.BootIntent{Device: runtimeintent.BootDeviceNetwork}},
+		{name: "terminate", boot: &swiftv1alpha1.GuestBootSpec{RebootPolicy: swiftv1alpha1.RebootPolicyTerminate},
+			want: &runtimeintent.BootIntent{Device: runtimeintent.BootDeviceDisk, ExitOnReboot: true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			guest := &swiftv1alpha1.SwiftGuest{
+				ObjectMeta: metav1.ObjectMeta{Name: "pxe", Namespace: "ns"},
+				Spec:       swiftv1alpha1.SwiftGuestSpec{BlankRootDisk: &swiftv1alpha1.BlankRootDiskSource{}, Boot: tc.boot},
+			}
+			got := Merge(guest, guestClass, nil, nil).GetBoot()
+			if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+				t.Errorf("Boot = %+v, want %+v", got, tc.want)
+			}
+		})
 	}
 }

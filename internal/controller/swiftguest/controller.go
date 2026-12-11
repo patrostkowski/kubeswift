@@ -110,6 +110,7 @@ type SwiftGuestReconciler struct {
 
 	// Recorder reports on the guest what the controller does to it on its own,
 	// such as stopping it for runPolicy Stopped. Optional.
+	// TODO: migrate to events.EventRecorder (k8s.io/client-go/tools/events, mgr.GetEventRecorder).
 	Recorder record.EventRecorder
 
 	// APIReader reads the guest uncached before a launcher is created (see
@@ -507,10 +508,22 @@ func (r *SwiftGuestReconciler) reconcile(ctx context.Context, req ctrl.Request) 
 		stopRequeue = requeue
 	}
 
+	// rebootPolicy: Terminate ends the launcher on a guest reboot; replace it
+	// at once, whatever the runPolicy, as the reboot the guest asked for.
+	if rg.GetLifecycle() != "stop" {
+		handled, err := r.restartRebootedLauncher(ctx, &guest, status)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if handled {
+			return ctrl.Result{}, nil
+		}
+	}
+
 	// This block fires on launcher-pod TERMINAL states (Failed/Succeeded), i.e.
 	// when Cloud Hypervisor exits. A guest reboot is NOT terminal on CH v52 (it
 	// resets the VM in place — the pod stays Running, validated 2026-06-09), so
-	// reboots never reach here. CH exits only on guest shutdown/poweroff (pod
+	// reboots never reach here, except under rebootPolicy: Terminate (above). CH exits only on guest shutdown/poweroff (pod
 	// Succeeded) or a crash (pod Failed); those are what RestartOnFailure/Always
 	// act on.
 	if guest.Spec.RunPolicy == swiftv1alpha1.RunPolicyRestartOnFailure ||

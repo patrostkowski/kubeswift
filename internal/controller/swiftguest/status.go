@@ -193,6 +193,12 @@ func MapPodToStatus(guest *swiftv1alpha1.SwiftGuest, pod *corev1.Pod, status *sw
 	// none until it plugs them in again.
 	status.HotplugVolumes = hotplugVolumesFromPod(pod)
 
+	// The boot device this launcher started with (spec.boot).
+	status.Boot = nil
+	if device := pod.Annotations[PodAnnotationBootDevice]; device != "" {
+		status.Boot = &swiftv1alpha1.GuestBootStatus{Device: swiftv1alpha1.BootDevice(device)}
+	}
+
 	// Set network from pod annotation (guest IP discovered by swiftletd)
 	if ip, ok := pod.Annotations[PodAnnotationGuestIP]; ok && ip != "" {
 		if status.Network == nil {

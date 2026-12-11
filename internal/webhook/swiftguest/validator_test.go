@@ -515,3 +515,45 @@ func TestValidateInterfaces_MACInjection(t *testing.T) {
 		}
 	}
 }
+
+func TestValidate_Boot(t *testing.T) {
+	netBoot := &swiftv1alpha1.GuestBootSpec{Device: swiftv1alpha1.BootDeviceNetwork, RebootPolicy: swiftv1alpha1.RebootPolicyTerminate}
+	cases := []struct {
+		name    string
+		mutate  func(*swiftv1alpha1.SwiftGuest)
+		wantErr string
+	}{
+		{name: "image boot", mutate: func(g *swiftv1alpha1.SwiftGuest) {}},
+		{name: "blank root disk", mutate: func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.ImageRef = nil
+			g.Spec.BlankRootDisk = &swiftv1alpha1.BlankRootDiskSource{}
+		}},
+		{name: "kernel boot", mutate: func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.ImageRef = nil
+			g.Spec.KernelRef = &corev1.LocalObjectReference{Name: "k"}
+		}, wantErr: "needs disk boot"},
+		{name: "clone", mutate: func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.ImageRef = nil
+			g.Spec.CloneFromSnapshot = &swiftv1alpha1.CloneFromSnapshotSource{SnapshotRef: corev1.LocalObjectReference{Name: "snap"}}
+		}, wantErr: "cloneFromSnapshot"},
+		{name: "gpu", mutate: func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.GPUProfileRef = &corev1.LocalObjectReference{Name: "gpu"}
+		}, wantErr: "GPU passthrough"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g := guest(func(g *swiftv1alpha1.SwiftGuest) {
+				g.Spec.Boot = netBoot
+				tc.mutate(g)
+			})
+			err := validateSwiftGuest(g, testAllowAllHostPaths)
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("want valid, got %v", err)
+				}
+				return
+			}
+			errContains(t, err, tc.wantErr)
+		})
+	}
+}

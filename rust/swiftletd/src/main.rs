@@ -21,6 +21,7 @@ mod optional_shares;
 mod outputs;
 mod podwatch;
 mod probe;
+mod reboot;
 mod report;
 mod rootfs_read;
 mod secrets;
@@ -584,13 +585,15 @@ fn main() {
             // checkout's probes with the workload, in the action loop).
             // The guard lives for the process: probing ends with the pod.
             let _probe_guard = match (intent.sandbox_probes.clone(), &namespace, &name) {
-                (Some(probes), Some(ns), Some(n)) if intent.has_managed_network() => Some(probe::spawn(
-                    probes,
-                    ns.clone(),
-                    n.clone(),
-                    String::new(),
-                    runtime_dir.root().join("dnsmasq.leases"),
-                )),
+                (Some(probes), Some(ns), Some(n)) if intent.has_managed_network() => {
+                    Some(probe::spawn(
+                        probes,
+                        ns.clone(),
+                        n.clone(),
+                        String::new(),
+                        runtime_dir.root().join("dnsmasq.leases"),
+                    ))
+                }
                 _ => None,
             };
 
@@ -845,6 +848,14 @@ fn main() {
                         ns, n, detail,
                     ));
                 }
+            }
+            if reboot::rebooted() {
+                // rebootPolicy: Terminate. Not a stop: the controller starts a
+                // new launcher, which completes the reboot.
+                log::info!("vm_rebooted; ending the launcher for a new one");
+                reboot::write_termination_message();
+                report_running(false, Some("VmRebooted"));
+                return;
             }
             match result {
                 Ok((exit_status, _pid, serial_socket_path)) => {

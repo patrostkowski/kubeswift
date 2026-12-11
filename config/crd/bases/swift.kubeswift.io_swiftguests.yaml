@@ -85,6 +85,25 @@ spec:
                   spec.storage. Mutually exclusive with imageRef, kernelRef,
                   cloneFromSnapshot and GPU passthrough.
                 type: object
+              boot:
+                description: |-
+                  Boot configures how the guest firmware boots: which device it tries
+                  first and what a guest-initiated reboot does. Read at launcher start.
+                properties:
+                  device:
+                    description: 'Device is the first boot device: Disk (default)
+                      or Network.'
+                    enum:
+                    - Disk
+                    - Network
+                    type: string
+                  rebootPolicy:
+                    description: RebootPolicy is Reset (default) or Terminate.
+                    enum:
+                    - Reset
+                    - Terminate
+                    type: string
+                type: object
               cloneFromSnapshot:
                 description: |-
                   CloneFromSnapshot boots this guest as a clone of a SwiftSnapshot (Tier B
@@ -1092,6 +1111,17 @@ spec:
           status:
             description: SwiftGuestStatus defines the observed state of SwiftGuest.
             properties:
+              boot:
+                description: Boot is how the current launcher booted the guest.
+                properties:
+                  device:
+                    description: Device is the boot device the current launcher started
+                      with.
+                    enum:
+                    - Disk
+                    - Network
+                    type: string
+                type: object
               conditions:
                 items:
                   description: Condition contains details for one aspect of the current

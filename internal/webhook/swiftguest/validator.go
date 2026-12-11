@@ -88,6 +88,10 @@ func validateSwiftGuest(g *swiftv1alpha1.SwiftGuest, allowedHostPaths []string) 
 		return fmt.Errorf("spec.network.ports needs a KubeSwift-managed primary NIC; this guest's interfaces all ride NADs with none primary (external network)")
 	}
 
+	if err := validateBoot(spec, hasKernel, hasClone); err != nil {
+		return err
+	}
+
 	if hasBlank && usesGPU(spec) {
 		return fmt.Errorf("spec.blankRootDisk is not supported with GPU passthrough (spec.gpuProfileRef / spec.gpuResourceClaim)")
 	}
@@ -482,6 +486,23 @@ func validateFilesystems(spec *swiftv1alpha1.SwiftGuestSpec, allowedHostPaths []
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// validateBoot allows spec.boot only where swiftletd applies it: a fresh disk
+// boot of Cloud Hypervisor UEFI firmware.
+func validateBoot(spec *swiftv1alpha1.SwiftGuestSpec, hasKernel, hasClone bool) error {
+	if spec.Boot == nil {
+		return nil
+	}
+	switch {
+	case hasKernel:
+		return fmt.Errorf("spec.boot needs disk boot (spec.imageRef or spec.blankRootDisk); a kernel boot has no firmware")
+	case hasClone:
+		return fmt.Errorf("spec.boot is not supported with spec.cloneFromSnapshot: a clone resumes a running guest, it does not boot")
+	case usesGPU(spec):
+		return fmt.Errorf("spec.boot is not supported with GPU passthrough (spec.gpuProfileRef / spec.gpuResourceClaim)")
 	}
 	return nil
 }

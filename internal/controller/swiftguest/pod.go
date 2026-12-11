@@ -390,13 +390,18 @@ func dataDiskDevices(rg *resolved.ResolvedGuest) []corev1.VolumeDevice {
 // podAnnotations returns the base annotations for a launcher pod,
 // including the Multus networks annotation if secondary NICs are configured.
 func podAnnotations(guest *swiftv1alpha1.SwiftGuest) map[string]string {
-	multus := BuildMultusAnnotation(guest)
-	if multus == "" {
+	annotations := map[string]string{}
+	if multus := BuildMultusAnnotation(guest); multus != "" {
+		annotations[MultusAnnotationKey] = multus
+	}
+	// The boot device this launcher is built with, for status.boot.
+	if guest.Spec.Boot != nil {
+		annotations[PodAnnotationBootDevice] = string(guest.EffectiveBootDevice())
+	}
+	if len(annotations) == 0 {
 		return nil
 	}
-	return map[string]string{
-		MultusAnnotationKey: multus,
-	}
+	return annotations
 }
 
 // podLabels builds the launcher pod's labels. Every pod carries the per-guest

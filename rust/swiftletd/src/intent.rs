@@ -121,6 +121,10 @@ pub struct RuntimeIntent {
     /// not in-pod DHCP, serve the guest's addresses, so there is no lease to poll.
     #[serde(default)]
     pub external_network: bool,
+    /// Firmware boot setup (spec.boot). None keeps the defaults: root disk
+    /// first, and a guest reboot resets the VM in place.
+    #[serde(default)]
+    pub boot: Option<BootIntent>,
     /// virtiofs shares. For each, swiftletd spawns a virtiofsd backend
     /// (shared-dir = source_path, listening on socket_path) before Cloud
     /// Hypervisor, then passes CH `--fs tag=<tag>,socket=<socket_path>`.
@@ -163,6 +167,20 @@ pub struct RuntimeIntent {
     /// receiver branch from the Phase 1 pod-builder logic.
     #[serde(skip)]
     pub migration: Option<MigrationIntent>,
+}
+
+/// spec.boot.device value that boots iPXE ahead of the root disk.
+pub const BOOT_DEVICE_NETWORK: &str = "Network";
+
+/// Firmware boot setup for swiftletd.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BootIntent {
+    /// "Disk" or "Network".
+    pub device: String,
+    /// End the launcher on a guest reboot instead of resetting in place.
+    #[serde(default)]
+    pub exit_on_reboot: bool,
 }
 
 /// vsock device configuration for swiftletd.
@@ -864,6 +882,18 @@ impl RuntimeIntent {
         self.network.unwrap_or(self.has_seed())
     }
 
+    /// Returns true when the guest boots iPXE ahead of its root disk.
+    pub fn network_boot(&self) -> bool {
+        self.boot
+            .as_ref()
+            .is_some_and(|b| b.device == BOOT_DEVICE_NETWORK)
+    }
+
+    /// Returns true when a guest reboot ends the launcher.
+    pub fn exit_on_reboot(&self) -> bool {
+        self.boot.as_ref().is_some_and(|b| b.exit_on_reboot)
+    }
+
     /// Returns true when the launcher serves the guest's primary DHCP lease.
     pub fn has_managed_network(&self) -> bool {
         self.has_network() && !self.external_network
@@ -1365,6 +1395,30 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plain.primary_udn_interface, None);
+    }
+
+    #[test]
+    fn test_intent_boot() {
+        let net: RuntimeIntent = serde_json::from_str(
+            r#"{"rootDisk":{"path":"/d/i.raw","format":"raw"},"seedPath":"","cpu":2,"memory":2048,"lifecycle":"start","guestId":"ns/g","boot":{"device":"Network","exitOnReboot":true}}"#,
+        )
+        .unwrap();
+        assert!(net.network_boot());
+        assert!(net.exit_on_reboot());
+
+        let disk: RuntimeIntent = serde_json::from_str(
+            r#"{"rootDisk":{"path":"/d/i.raw","format":"raw"},"seedPath":"","cpu":2,"memory":2048,"lifecycle":"start","guestId":"ns/g","boot":{"device":"Disk"}}"#,
+        )
+        .unwrap();
+        assert!(!disk.network_boot());
+        assert!(!disk.exit_on_reboot());
+
+        let plain: RuntimeIntent = serde_json::from_str(
+            r#"{"rootDisk":{"path":"/d/i.raw","format":"raw"},"seedPath":"","cpu":2,"memory":2048,"lifecycle":"start","guestId":"ns/g"}"#,
+        )
+        .unwrap();
+        assert!(plain.boot.is_none());
+        assert!(!plain.network_boot() && !plain.exit_on_reboot());
     }
 
     #[test]

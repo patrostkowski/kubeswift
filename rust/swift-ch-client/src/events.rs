@@ -137,15 +137,20 @@ impl Framer {
 /// How many kept events the stream holds before dropping the oldest.
 pub const MAX_KEPT: usize = 256;
 
-/// Whether the stream keeps an event: migrations and the pause/resume
-/// transitions around them. Memory iterations are only counted.
+/// The `vm` event Cloud Hypervisor emits when the guest reboots, before it
+/// resets the VM in place (seen on v55).
+pub const EVENT_REBOOTING: &str = "rebooting";
+
+/// Whether the stream keeps an event: migrations, the pause/resume
+/// transitions around them, and guest reboots. Memory iterations are only
+/// counted.
 fn kept(e: &Event) -> bool {
     e.source == "vm"
         && e.event != "migration-memory-iteration"
         && (e.event.starts_with("migration-")
             || matches!(
                 e.event.as_str(),
-                "pausing" | "paused" | "resuming" | "resumed"
+                "pausing" | "paused" | "resuming" | "resumed" | EVENT_REBOOTING
             ))
 }
 
@@ -477,13 +482,15 @@ mod tests {
                 ev("migration-memory-iteration"),
                 ev("migration-memory-iteration"),
                 ev("reboot"),
+                ev("rebooted"),
+                ev(EVENT_REBOOTING),
                 ev("paused"),
             ],
             0,
         );
         let b = s.wait_since(c, Duration::ZERO);
         let names: Vec<_> = b.events.iter().map(|e| e.event.as_str()).collect();
-        assert_eq!(names, ["migration-starting", "paused"]);
+        assert_eq!(names, ["migration-starting", EVENT_REBOOTING, "paused"]);
         assert_eq!(b.iterations, 2);
         assert!(!b.gap && !b.closed);
         // Nothing new: an empty batch at the same cursor.

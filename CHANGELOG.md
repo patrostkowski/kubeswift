@@ -26,6 +26,16 @@ All notable changes to KubeSwift are documented here.
   of a false `DHCPTimeout`, and `spec.network.ports` is rejected for it. The
   runtime intent gains `externalNetwork`, so launchers start with the new
   swiftletd image. Docs: docs/api/swiftguest.md
+- `spec.boot` on SwiftGuest (disk boot on Cloud Hypervisor). `device: Network`
+  attaches a read-only iPXE disk (`/usr/share/kubeswift-firmware/ipxe-esp.img`,
+  Debian's `ipxe.efi` in an ESP, new in the launcher image) ahead of the root
+  disk so iPXE boots first even over an installed OS. `rebootPolicy: Terminate`
+  ends the launcher on a guest reboot (Cloud Hypervisor's `rebooting` event; the
+  launcher's termination message is `guest-rebooted`) and the controller starts
+  a new one at once, with no backoff or `restartCount`, so the reboot picks up
+  the current spec. `status.boot.device` reports what the current launcher
+  booted with. Together they give a one-shot network boot, the Redfish "PXE
+  once" SwiftBMC needs. Docs: docs/api/swiftguest.md
 
 ## [v0.31.0] — 2026-12-11
 

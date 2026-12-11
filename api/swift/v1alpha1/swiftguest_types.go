@@ -265,6 +265,53 @@ type SwiftGuestSpec struct {
 	// snapshot and the clone reopens it on restore.
 	// +optional
 	GuestAgent *GuestAgentSpec `json:"guestAgent,omitempty"`
+
+	// Boot configures how the guest firmware boots: which device it tries
+	// first and what a guest-initiated reboot does. Read at launcher start.
+	// +optional
+	Boot *GuestBootSpec `json:"boot,omitempty"`
+}
+
+// BootDevice is the first device the guest firmware boots from.
+// +kubebuilder:validation:Enum=Disk;Network
+type BootDevice string
+
+const (
+	// BootDeviceDisk boots the root disk, falling back to PXE on the NICs.
+	BootDeviceDisk BootDevice = "Disk"
+	// BootDeviceNetwork boots iPXE first, from a read-only disk ahead of the
+	// root disk, even when the root disk holds an OS.
+	BootDeviceNetwork BootDevice = "Network"
+)
+
+// RebootPolicy is what a guest-initiated reboot does.
+// +kubebuilder:validation:Enum=Reset;Terminate
+type RebootPolicy string
+
+const (
+	// RebootPolicyReset resets the VM in place; the launcher keeps running.
+	RebootPolicyReset RebootPolicy = "Reset"
+	// RebootPolicyTerminate ends the launcher and starts a new one, so the
+	// reboot picks up spec changes such as boot.device.
+	RebootPolicyTerminate RebootPolicy = "Terminate"
+)
+
+// GuestBootSpec configures the guest firmware boot. Disk-boot guests on Cloud
+// Hypervisor only (imageRef or blankRootDisk, no GPU passthrough).
+type GuestBootSpec struct {
+	// Device is the first boot device: Disk (default) or Network.
+	// +optional
+	Device BootDevice `json:"device,omitempty"`
+	// RebootPolicy is Reset (default) or Terminate.
+	// +optional
+	RebootPolicy RebootPolicy `json:"rebootPolicy,omitempty"`
+}
+
+// GuestBootStatus is how the current launcher booted the guest.
+type GuestBootStatus struct {
+	// Device is the boot device the current launcher started with.
+	// +optional
+	Device BootDevice `json:"device,omitempty"`
 }
 
 // GuestAgentSpec configures the in-guest identity agent (vsock channel).
@@ -422,6 +469,22 @@ func (g *SwiftGuest) OfflineGPUMigratable() bool {
 // SwiftSnapshot (Snapshot Phase 4) rather than from imageRef/kernelRef.
 func (g *SwiftGuest) UsesCloneFromSnapshot() bool {
 	return g.Spec.CloneFromSnapshot != nil && g.Spec.CloneFromSnapshot.SnapshotRef.Name != ""
+}
+
+// EffectiveBootDevice returns spec.boot.device, defaulting to Disk.
+func (g *SwiftGuest) EffectiveBootDevice() BootDevice {
+	if g.Spec.Boot == nil || g.Spec.Boot.Device == "" {
+		return BootDeviceDisk
+	}
+	return g.Spec.Boot.Device
+}
+
+// EffectiveRebootPolicy returns spec.boot.rebootPolicy, defaulting to Reset.
+func (g *SwiftGuest) EffectiveRebootPolicy() RebootPolicy {
+	if g.Spec.Boot == nil || g.Spec.Boot.RebootPolicy == "" {
+		return RebootPolicyReset
+	}
+	return g.Spec.Boot.RebootPolicy
 }
 
 // UsesBlankRootDisk reports whether this guest boots from an empty root disk.
@@ -1016,6 +1079,10 @@ type SwiftGuestStatus struct {
 	// launcher has, or is plugging in or out, as it reports them.
 	// +optional
 	HotplugVolumes []HotplugVolumeStatus `json:"hotplugVolumes,omitempty"`
+
+	// Boot is how the current launcher booted the guest.
+	// +optional
+	Boot *GuestBootStatus `json:"boot,omitempty"`
 }
 
 // DataDiskStatus is the observed state of one secondary data disk.

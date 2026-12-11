@@ -61,6 +61,9 @@ type RuntimeIntent struct {
 	// primary: the launcher runs no primary DHCP, NAT or lease poller, and the
 	// attached network serves the guest's addresses (e.g. an external PXE server).
 	ExternalNetwork bool `json:"externalNetwork,omitempty"`
+	// Boot is the firmware boot setup (spec.boot). Nil keeps the defaults:
+	// root disk first, and a guest reboot resets the VM in place.
+	Boot *BootIntent `json:"boot,omitempty"`
 	// Ports declares service ports to expose from the guest's primary NIC
 	// (service exposure). When non-empty,
 	// network-init.sh pins the primary VM IP and installs an in-pod DNAT
@@ -481,4 +484,20 @@ type WorkloadUser struct {
 	Explicit   bool   `json:"explicit,omitempty"`
 	NoNewPrivs bool   `json:"noNewPrivs,omitempty"`
 	NonRoot    bool   `json:"nonRoot,omitempty"`
+}
+
+// Boot device values (spec.boot.device).
+const (
+	BootDeviceDisk    = "Disk"
+	BootDeviceNetwork = "Network"
+)
+
+// BootIntent is the firmware boot setup swiftletd applies at launch.
+type BootIntent struct {
+	// Device is Disk or Network. Network puts the read-only iPXE disk ahead
+	// of the root disk.
+	Device string `json:"device"`
+	// ExitOnReboot ends the launcher on a guest reboot instead of letting
+	// Cloud Hypervisor reset the VM in place.
+	ExitOnReboot bool `json:"exitOnReboot,omitempty"`
 }

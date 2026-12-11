@@ -34,6 +34,8 @@ type ResolvedGuest interface {
 	// IsExternalNetwork is true when the guest's addresses come from the
 	// networks it is attached to, not from in-pod DHCP.
 	IsExternalNetwork() bool
+	// GetBoot returns the firmware boot setup, or nil for the defaults.
+	GetBoot() *BootIntent
 	GetExposedPorts() []PortIntent
 	GetFilesystems() []FilesystemIntent
 	GetVhostUserDevices() []VhostUserDeviceIntent
@@ -94,6 +96,7 @@ func Build(rg ResolvedGuest) *RuntimeIntent {
 			NICs:                nics,
 			PrimaryUDNInterface: primaryUDN,
 			ExternalNetwork:     rg.IsExternalNetwork(),
+			Boot:                rg.GetBoot(),
 			Ports:               ports,
 			Filesystems:         filesystems,
 			VhostUserDevices:    vhostUserDevices,
@@ -150,6 +153,7 @@ func Build(rg ResolvedGuest) *RuntimeIntent {
 		NICs:                nics,
 		PrimaryUDNInterface: primaryUDN,
 		ExternalNetwork:     rg.IsExternalNetwork(),
+		Boot:                rg.GetBoot(),
 		Ports:               ports,
 		Filesystems:         filesystems,
 		VhostUserDevices:    vhostUserDevices,

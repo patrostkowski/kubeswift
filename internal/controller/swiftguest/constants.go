@@ -29,6 +29,9 @@ func LauncherReportsReadiness() bool {
 	return os.Getenv(LauncherStatusGateEnv) == "true"
 }
 
+// PodAnnotationBootDevice records the spec.boot.device a launcher pod was built with.
+const PodAnnotationBootDevice = "kubeswift.io/boot-device"
+
 // PodAnnotationGuestIP is the annotation key for the guest's primary IP (set by swiftletd when discovered).
 const PodAnnotationGuestIP = "kubeswift.io/guest-ip"
 

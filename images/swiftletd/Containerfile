@@ -63,6 +63,27 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
     -o /out/kubeswift-guest-agent ./cmd/kubeswift-guest-agent
 
 # Runtime stage
+# iPXE boot disk for spec.boot.device: Network. swiftletd attaches it read-only
+# ahead of the root disk, so CLOUDHV.fd boots iPXE before an installed OS: a GPT
+# disk with one ESP holding Debian's ipxe.efi (full drivers; snponly.efi finds no
+# NIC when booted from disk) as the removable-media loader. x86_64 only. Built
+# here so its tools stay out of the launcher image.
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS ipxe-esp
+ARG ESP_SIZE_MIB=8
+ARG ESP_FIRST_LBA=2048
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ipxe mtools dosfstools gdisk \
+    && rm -rf /var/lib/apt/lists/*
+RUN set -e; \
+    truncate -s "${ESP_SIZE_MIB}M" /ipxe-esp.img; \
+    sgdisk -o -n "1:${ESP_FIRST_LBA}:0" -t 1:ef00 /ipxe-esp.img; \
+    last=$(sgdisk -i 1 /ipxe-esp.img | awk '/Last sector/ {print $3}'); \
+    mkfs.vfat -C /esp-part.img $(( (last - ESP_FIRST_LBA + 1) / 2 )); \
+    mmd -i /esp-part.img ::/EFI ::/EFI/BOOT; \
+    mcopy -i /esp-part.img /usr/lib/ipxe/ipxe.efi ::/EFI/BOOT/BOOTX64.EFI; \
+    dd if=/esp-part.img of=/ipxe-esp.img bs=512 seek="${ESP_FIRST_LBA}" conv=notrunc status=none; \
+    rm /esp-part.img
+
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 ARG VERSION=dev
 ARG GIT_COMMIT=unknown
@@ -164,6 +185,7 @@ RUN mkdir -p /usr/share/kubeswift-firmware && \
     "https://github.com/cloud-hypervisor/edk2/releases/download/${CLOUDHV_TAG}/CLOUDHV.fd" && \
     echo "${CLOUDHV_SHA256}  /usr/share/kubeswift-firmware/CLOUDHV.fd" | sha256sum -c - && \
     chmod 644 /usr/share/kubeswift-firmware/CLOUDHV.fd
+COPY --from=ipxe-esp /ipxe-esp.img /usr/share/kubeswift-firmware/ipxe-esp.img
 
 COPY --from=builder /build/target/release/swiftletd /usr/local/bin/swiftletd
 COPY --from=go-builder /out/snapshot-stager /usr/local/bin/snapshot-stager

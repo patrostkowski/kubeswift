@@ -39,6 +39,8 @@ A SwiftGuest is **one VM instance**. It boots via disk boot (using SwiftImage), 
 | `imageRef.name` | Yes* | SwiftImage name (same namespace) — disk boot |
 | `kernelRef.name` | Yes* | SwiftKernel name (same namespace) — kernel boot |
 | `blankRootDisk` | Yes* | Boot UEFI firmware from a new, empty root disk (`{}`). Size from the class `rootDisk.size`, PVC settings from `storage`; with no storage class set, the cluster default class is used |
+| `boot.device` | No | `Disk` (default) or `Network`: the first boot device at the next launcher start. See **Boot device and reboot policy** |
+| `boot.rebootPolicy` | No | `Reset` (default) resets the VM in place on a guest reboot; `Terminate` ends the launcher and starts a new one from the current spec |
 | `kernelCmdline` | No | Kernel command line override (kernel boot only); overrides SwiftKernel default |
 | `guestClassRef.name` | Yes | SwiftGuestClass name (cluster-scoped) |
 | `seedProfileRef.name` | No | SwiftSeedProfile for cloud-init (disk boot only) |
@@ -114,6 +116,33 @@ spec:
     mac: "52:54:00:00:10:01"
   runPolicy: Running
 ```
+
+### Boot device and reboot policy
+
+`spec.boot` controls the UEFI firmware boot of a disk-boot guest on Cloud Hypervisor (`imageRef` or `blankRootDisk`;
+not with `kernelRef`, `cloneFromSnapshot` or GPU passthrough). The launcher reads it when it starts.
+
+- `device: Disk` (default): the firmware boots the root disk and falls through to PXE on the NICs when the disk has no
+  OS, so a `blankRootDisk` guest PXE boots without any setting.
+- `device: Network`: the launcher attaches a small read-only iPXE disk ahead of the root disk, so iPXE runs first even
+  when the root disk holds an OS. iPXE DHCPs on the guest's NICs and chains whatever the network serves. x86_64 only.
+- `rebootPolicy: Terminate`: a guest-initiated reboot ends the launcher instead of resetting the VM in place, and the
+  controller starts a new launcher right away (no backoff, no `restartCount`, a `Rebooted` event). The reboot then
+  picks up spec changes, which is how a one-shot network boot works: set `device: Network`, start the guest, set it
+  back to `Disk`, and the guest's next reboot boots the disk. A reboot whose Cloud Hypervisor event is lost resets in
+  place as with `Reset`.
+
+`status.boot.device` is the boot device the current launcher started with.
+
+```yaml
+spec:
+  blankRootDisk: {}
+  boot:
+    device: Network
+    rebootPolicy: Terminate
+```
+
+When iPXE gets no boot script, the firmware shows its boot menu instead of falling through to the root disk.
 
 ### External network
 

@@ -91,6 +91,9 @@ pub struct VmConfig {
     pub serial_socket_path: Option<String>,
     /// Optional path to UEFI firmware (CLOUDHV.fd). Required for disk boot; passed via --kernel flag.
     pub firmware_path: Option<String>,
+    /// Optional read-only iPXE disk placed ahead of the root disk, so the
+    /// firmware boots it first (spec.boot.device: Network). Disk boot only.
+    pub network_boot_disk: Option<String>,
     /// Optional TAP device name for VM networking (legacy single-NIC mode).
     /// When set, CH gets --net tap=<name>.
     pub tap_name: Option<String>,
@@ -419,6 +422,12 @@ impl VmConfig {
             // inference -- the opacity contract holds (config.rs never parses the
             // path string to decide behavior).
             args.push("--disk".to_string());
+            // First in the list gets the lowest PCI slot, and the firmware
+            // tries disks in slot order. Read-only, and buffered: it ships in
+            // the launcher image (overlayfs), not on a PVC.
+            if let Some(ref path) = self.network_boot_disk {
+                args.push(format!("path={},image_type=raw,readonly=on", path));
+            }
             args.push(format!("path={},image_type=raw,direct=on", self.disk_path));
             if !self.seed_path.is_empty() {
                 // Cloud Hypervisor: second disk for cloud-init NoCloud.
@@ -595,6 +604,7 @@ mod tests {
             seed_path: "/data/seed".to_string(),
             serial_socket_path: Some("/tmp/serial.sock".to_string()),
             firmware_path: Some("/usr/share/kubeswift-firmware/CLOUDHV.fd".to_string()),
+            network_boot_disk: None,
             tap_name: Some("tap0".to_string()),
             nics: vec![],
             kernel_path: None,
@@ -907,6 +917,29 @@ mod tests {
             "seccomp=Some(errno) must emit `--seccomp errno`: {}",
             cfg.to_args().join(" ")
         );
+    }
+
+    #[test]
+    fn test_network_boot_disk_goes_first_and_read_only() {
+        let mut cfg = make_disk_boot_config();
+        cfg.network_boot_disk = Some("/fw/ipxe-esp.img".to_string());
+        let args = cfg.to_args();
+        let i = args.iter().position(|a| a == "--disk").expect("--disk");
+        assert_eq!(
+            args[i + 1],
+            "path=/fw/ipxe-esp.img,image_type=raw,readonly=on"
+        );
+        assert!(
+            args[i + 2].starts_with(&format!("path={},", cfg.disk_path)),
+            "root disk must follow the iPXE disk: {:?}",
+            &args[i..]
+        );
+        assert_eq!(args.iter().filter(|a| *a == "--disk").count(), 1);
+
+        cfg.network_boot_disk = None;
+        let args = cfg.to_args();
+        let i = args.iter().position(|a| a == "--disk").expect("--disk");
+        assert!(args[i + 1].starts_with(&format!("path={},", cfg.disk_path)));
     }
 
     #[test]

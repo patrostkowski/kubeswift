@@ -33,6 +33,7 @@ type mockResolvedGuest struct {
 	vsockCID            uint32
 	primaryUDNInterface string
 	externalNetwork     bool
+	boot                *BootIntent
 }
 
 func (m *mockResolvedGuest) HasSeed() bool                   { return m.hasSeed }
@@ -59,6 +60,7 @@ func (m *mockResolvedGuest) GetOSType() string {
 func (m *mockResolvedGuest) GetNICs() []NICIntent               { return nil }
 func (m *mockResolvedGuest) GetPrimaryUDNInterface() string     { return m.primaryUDNInterface }
 func (m *mockResolvedGuest) IsExternalNetwork() bool            { return m.externalNetwork }
+func (m *mockResolvedGuest) GetBoot() *BootIntent               { return m.boot }
 func (m *mockResolvedGuest) GetExposedPorts() []PortIntent      { return nil }
 func (m *mockResolvedGuest) GetFilesystems() []FilesystemIntent { return m.filesystems }
 func (m *mockResolvedGuest) GetVhostUserDevices() []VhostUserDeviceIntent {
@@ -605,5 +607,17 @@ func TestBuild_ExternalNetwork(t *testing.T) {
 	rg.externalNetwork = false
 	if Build(rg).ExternalNetwork {
 		t.Error("ExternalNetwork = true, want false for a managed network")
+	}
+}
+
+func TestBuild_Boot(t *testing.T) {
+	boot := &BootIntent{Device: BootDeviceNetwork, ExitOnReboot: true}
+	rg := &mockResolvedGuest{hasNetwork: true, format: "raw", cpu: 2, memory: 2048, lifecycle: "start", guestID: "default/pxe", boot: boot}
+	if got := Build(rg).Boot; got == nil || *got != *boot {
+		t.Errorf("Boot = %+v, want %+v", got, boot)
+	}
+	rg.boot = nil
+	if got := Build(rg).Boot; got != nil {
+		t.Errorf("Boot = %+v, want nil", got)
 	}
 }

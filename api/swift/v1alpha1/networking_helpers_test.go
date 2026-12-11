@@ -95,3 +95,18 @@ func TestUsesExternalNetwork(t *testing.T) {
 		})
 	}
 }
+
+func TestEffectiveBoot(t *testing.T) {
+	g := &SwiftGuest{}
+	if g.EffectiveBootDevice() != BootDeviceDisk || g.EffectiveRebootPolicy() != RebootPolicyReset {
+		t.Errorf("defaults = %s/%s, want Disk/Reset", g.EffectiveBootDevice(), g.EffectiveRebootPolicy())
+	}
+	g.Spec.Boot = &GuestBootSpec{}
+	if g.EffectiveBootDevice() != BootDeviceDisk || g.EffectiveRebootPolicy() != RebootPolicyReset {
+		t.Errorf("empty boot = %s/%s, want Disk/Reset", g.EffectiveBootDevice(), g.EffectiveRebootPolicy())
+	}
+	g.Spec.Boot = &GuestBootSpec{Device: BootDeviceNetwork, RebootPolicy: RebootPolicyTerminate}
+	if g.EffectiveBootDevice() != BootDeviceNetwork || g.EffectiveRebootPolicy() != RebootPolicyTerminate {
+		t.Errorf("set = %s/%s, want Network/Terminate", g.EffectiveBootDevice(), g.EffectiveRebootPolicy())
+	}
+}
