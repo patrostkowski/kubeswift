@@ -36,6 +36,13 @@ All notable changes to KubeSwift are documented here.
   the current spec. `status.boot.device` reports what the current launcher
   booted with. Together they give a one-shot network boot, the Redfish "PXE
   once" SwiftBMC needs. Docs: docs/api/swiftguest.md
+- `internal/actions`: `ForceStop`, `Restart`, `ForceRestart` and `SetBootDevice`,
+  the power and boot primitives SwiftBMC's Redfish actions map to. Force
+  variants delete the launcher with no grace period (no ACPI power-off).
+  `swiftctl restart` now uses `actions.Restart`: it selects launcher pods by the
+  guest label (so it also restarts a live-migrated `<guest>-mig-<uid>` pod) and
+  powers on a guest that shut down from inside. `swiftctl stop` and
+  `swiftctl restart` gain `--force`. Docs: docs/swiftctl.md
 
 ## [v0.31.0] — 2026-12-11
 

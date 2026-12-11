@@ -145,10 +145,14 @@ migration, restore or snapshot capture of the guest is in flight (a
 `StopDeferred` event on the guest names the one it waits for). `swiftctl stop`
 does not wait.
 
+`--force` deletes the pod with no grace period: the VM is killed at once, with
+no ACPI power-off, like pulling the power cord.
+
 **Examples:**
 
 ```bash
 swiftctl stop sample
+swiftctl stop sample --force
 swiftctl -n myns stop my-guest
 ```
 
@@ -156,7 +160,10 @@ swiftctl -n myns stop my-guest
 
 ### restart
 
-Delete the launcher pod. The controller recreates it, which restarts the VM.
+Delete the launcher pods (selected by the `swift.kubeswift.io/guest` label). The
+controller recreates the launcher from the current spec, which restarts the VM.
+The VM gets an ACPI power-off first; `--force` kills it at once instead, like a
+reset button. A guest that shut down from inside is powered on again.
 
 ```
 swiftctl restart [guest-name]
@@ -168,6 +175,7 @@ swiftctl restart [guest-name]
 
 ```bash
 swiftctl restart sample
+swiftctl restart sample --force
 swiftctl -n myns restart my-guest
 ```
 

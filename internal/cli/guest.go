@@ -178,11 +178,6 @@ func SwiftGuestResource() schema.GroupVersionResource {
 	}
 }
 
-// DeletePod deletes the given pod.
-func (r *GuestResolver) DeletePod(ctx context.Context, pod *corev1.Pod) error {
-	return r.Delete(ctx, pod)
-}
-
 // NOTE: run-policy patching (start/stop) now lives in internal/actions
 // (shared with the kubeswift-gateway over a dynamic client). The former
 // GuestResolver.PatchRunPolicy was removed to keep a single implementation.
