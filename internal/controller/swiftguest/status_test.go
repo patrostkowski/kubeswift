@@ -285,3 +285,24 @@ func TestMapNetworkReadyCondition_NamesTheMissingSeed(t *testing.T) {
 		t.Errorf("kernel-boot has no cloud-init; the seed hint must not appear; got %+v", c)
 	}
 }
+
+// An external network has no lease poller, so it must never read as a DHCP timeout.
+func TestMapNetworkReadyCondition_ExternalNetwork(t *testing.T) {
+	g := networkTestGuest(true, false)
+	g.Spec.ImageRef = nil
+	g.Spec.BlankRootDisk = &swiftv1alpha1.BlankRootDiskSource{}
+	g.Spec.Interfaces = []swiftv1alpha1.GuestInterface{{Name: "prov", NetworkRef: &swiftv1alpha1.NetworkReference{Name: "provisioning"}}}
+	pod := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{
+		Name: "g", Namespace: "ns",
+		Annotations: map[string]string{
+			PodAnnotationNetworkUnready: `{"reason":"DHCPTimeout","afterSeconds":240}`,
+		},
+	}}
+	status := &swiftv1alpha1.SwiftGuestStatus{}
+
+	MapNetworkReadyCondition(g, pod, status)
+	c := networkCond(status)
+	if c == nil || c.Status != metav1.ConditionUnknown || c.Reason != reasonExternalNetwork {
+		t.Fatalf("want NetworkReady=Unknown/%s; got %+v", reasonExternalNetwork, c)
+	}
+}

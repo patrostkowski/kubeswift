@@ -32,6 +32,7 @@ type mockResolvedGuest struct {
 	disableNested       bool
 	vsockCID            uint32
 	primaryUDNInterface string
+	externalNetwork     bool
 }
 
 func (m *mockResolvedGuest) HasSeed() bool                   { return m.hasSeed }
@@ -57,6 +58,7 @@ func (m *mockResolvedGuest) GetOSType() string {
 }
 func (m *mockResolvedGuest) GetNICs() []NICIntent               { return nil }
 func (m *mockResolvedGuest) GetPrimaryUDNInterface() string     { return m.primaryUDNInterface }
+func (m *mockResolvedGuest) IsExternalNetwork() bool            { return m.externalNetwork }
 func (m *mockResolvedGuest) GetExposedPorts() []PortIntent      { return nil }
 func (m *mockResolvedGuest) GetFilesystems() []FilesystemIntent { return m.filesystems }
 func (m *mockResolvedGuest) GetVhostUserDevices() []VhostUserDeviceIntent {
@@ -592,5 +594,16 @@ func TestBuild_DisableNested(t *testing.T) {
 	}
 	if on.DisableNested || strings.Contains(string(b), "disableNested") {
 		t.Errorf("nested on must leave the intent unchanged: %s", b)
+	}
+}
+
+func TestBuild_ExternalNetwork(t *testing.T) {
+	rg := &mockResolvedGuest{hasNetwork: true, format: "raw", cpu: 2, memory: 2048, lifecycle: "start", guestID: "default/pxe", externalNetwork: true}
+	if !Build(rg).ExternalNetwork {
+		t.Error("ExternalNetwork = false, want true")
+	}
+	rg.externalNetwork = false
+	if Build(rg).ExternalNetwork {
+		t.Error("ExternalNetwork = true, want false for a managed network")
 	}
 }

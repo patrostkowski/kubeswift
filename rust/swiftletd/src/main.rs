@@ -556,7 +556,7 @@ fn main() {
             // writes). A future PR-D may add an
             // on-receive-completion lease report driven by the
             // action loop.
-            if intent.has_network() && !intent.is_migration_receiver() && !is_primary_udn {
+            if intent.has_managed_network() && !intent.is_migration_receiver() && !is_primary_udn {
                 if let (Some(ref ns), Some(ref n)) = (&namespace, &name) {
                     let lease_path = runtime_dir.root().join("dnsmasq.leases");
                     let nics_for_poller = intent.nics.clone();
@@ -584,7 +584,7 @@ fn main() {
             // checkout's probes with the workload, in the action loop).
             // The guard lives for the process: probing ends with the pod.
             let _probe_guard = match (intent.sandbox_probes.clone(), &namespace, &name) {
-                (Some(probes), Some(ns), Some(n)) if intent.has_network() => Some(probe::spawn(
+                (Some(probes), Some(ns), Some(n)) if intent.has_managed_network() => Some(probe::spawn(
                     probes,
                     ns.clone(),
                     n.clone(),

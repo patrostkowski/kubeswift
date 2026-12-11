@@ -117,6 +117,10 @@ pub struct RuntimeIntent {
     /// field silently deserializes to None and the MAC override never fires.
     #[serde(default, rename = "primaryUDNInterface")]
     pub primary_udn_interface: Option<String>,
+    /// Every bridge NIC rides a NAD and none is primary: the attached networks,
+    /// not in-pod DHCP, serve the guest's addresses, so there is no lease to poll.
+    #[serde(default)]
+    pub external_network: bool,
     /// virtiofs shares. For each, swiftletd spawns a virtiofsd backend
     /// (shared-dir = source_path, listening on socket_path) before Cloud
     /// Hypervisor, then passes CH `--fs tag=<tag>,socket=<socket_path>`.
@@ -860,6 +864,11 @@ impl RuntimeIntent {
         self.network.unwrap_or(self.has_seed())
     }
 
+    /// Returns true when the launcher serves the guest's primary DHCP lease.
+    pub fn has_managed_network(&self) -> bool {
+        self.has_network() && !self.external_network
+    }
+
     /// Returns true if guest boots via direct kernel (not disk).
     pub fn has_kernel(&self) -> bool {
         self.kernel_boot.is_some()
@@ -1356,6 +1365,24 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plain.primary_udn_interface, None);
+    }
+
+    #[test]
+    fn test_intent_external_network() {
+        let external: RuntimeIntent = serde_json::from_str(
+            r#"{"rootDisk":{"path":"/d/i.raw","format":"raw"},"seedPath":"","cpu":2,"memory":2048,"lifecycle":"start","guestId":"ns/g","network":true,"externalNetwork":true}"#,
+        )
+        .unwrap();
+        assert!(external.external_network);
+        assert!(external.has_network());
+        assert!(!external.has_managed_network());
+
+        let plain: RuntimeIntent = serde_json::from_str(
+            r#"{"rootDisk":{"path":"/d/i.raw","format":"raw"},"seedPath":"","cpu":2,"memory":2048,"lifecycle":"start","guestId":"ns/g","network":true}"#,
+        )
+        .unwrap();
+        assert!(!plain.external_network);
+        assert!(plain.has_managed_network());
     }
 
     #[test]

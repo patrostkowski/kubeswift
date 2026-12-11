@@ -84,6 +84,10 @@ func validateSwiftGuest(g *swiftv1alpha1.SwiftGuest, allowedHostPaths []string) 
 		return fmt.Errorf("exactly one of spec.imageRef, spec.kernelRef, spec.cloneFromSnapshot, or spec.blankRootDisk must be set")
 	}
 
+	if g.UsesExternalNetwork() && spec.Network != nil && len(spec.Network.Ports) > 0 {
+		return fmt.Errorf("spec.network.ports needs a KubeSwift-managed primary NIC; this guest's interfaces all ride NADs with none primary (external network)")
+	}
+
 	if hasBlank && usesGPU(spec) {
 		return fmt.Errorf("spec.blankRootDisk is not supported with GPU passthrough (spec.gpuProfileRef / spec.gpuResourceClaim)")
 	}

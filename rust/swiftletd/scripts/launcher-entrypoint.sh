@@ -20,6 +20,12 @@ network_enabled() {
     return 0
 }
 
+# external_network: every bridge NIC rides a NAD and none is primary, so the
+# attached networks serve the guest's addresses and there is no primary bridge.
+external_network() {
+    grep -q '"externalNetwork"[[:space:]]*:[[:space:]]*true' "$INTENT_PATH" 2>/dev/null
+}
+
 # Determine the primary bridge name.
 # Multi-NIC mode: read from nics array. Legacy mode: default br0.
 get_primary_bridge() {
@@ -43,7 +49,8 @@ else:
 }
 
 if network_enabled; then
-    BRIDGE=$(get_primary_bridge)
+    BRIDGE=""
+    external_network || BRIDGE=$(get_primary_bridge)
 
     guest_id=$(grep -o '"guestId"[[:space:]]*:[[:space:]]*"[^"]*"' "$INTENT_PATH" | cut -d'"' -f4)
     # Sanitize guest_id for path (default/rocky -> default-rocky)
@@ -117,6 +124,17 @@ if network_enabled; then
             ${SEC_MAC:+--dhcp-ignore=tag:!known} \
             ${SEC_MTU:+--dhcp-option=option:mtu,"$SEC_MTU"} \
             --dhcp-authoritative &
+    fi
+
+    # External network: no primary DHCP, NAT or lease to serve. Only an IPAM NAD's
+    # fixed-lease dnsmasq (above) runs; an IPAM-less NAD gets nothing in the pod.
+    if external_network; then
+        echo "External network: no primary bridge or DHCP in the pod; the attached networks serve the guest"
+        if [ -f "$sec_env" ]; then
+            sleep 1
+            dnsmasq_running "$lease_dir/secondary-dnsmasq.leases" secondary
+        fi
+        exec /usr/local/bin/swiftletd "$@"
     fi
 
     udn_env="$lease_dir/primary-udn.env"

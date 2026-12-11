@@ -108,6 +108,13 @@ func TestValidate_BlankRootDisk(t *testing.T) {
 		{name: "with gpuResourceClaim", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
 			g.Spec.GPUResourceClaim = &swiftv1alpha1.GPUResourceClaimSpec{ResourceClaimName: "claim"}
 		}), wantErr: "not supported with GPU passthrough"},
+		{name: "external network", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.Interfaces = []swiftv1alpha1.GuestInterface{{Name: "prov", NetworkRef: &swiftv1alpha1.NetworkReference{Name: "provisioning"}}}
+		})},
+		{name: "external network with ports", guest: blankGuest(func(g *swiftv1alpha1.SwiftGuest) {
+			g.Spec.Interfaces = []swiftv1alpha1.GuestInterface{{Name: "prov", NetworkRef: &swiftv1alpha1.NetworkReference{Name: "provisioning"}}}
+			g.Spec.Network = &swiftv1alpha1.GuestNetworkSpec{Ports: []swiftv1alpha1.GuestPort{{Port: 22}}}
+		}), wantErr: "external network"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

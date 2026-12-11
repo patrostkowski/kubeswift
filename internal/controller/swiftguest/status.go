@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	swiftv1alpha1 "github.com/kubeswift-io/kubeswift/api/swift/v1alpha1"
@@ -15,6 +16,9 @@ import (
 const (
 	ConditionResolved     = "Resolved"
 	ConditionPodScheduled = "PodScheduled"
+
+	reasonExternalNetwork  = "ExternalNetwork"
+	messageExternalNetwork = "addresses come from the networks the guest is attached to; KubeSwift does not discover them"
 )
 
 // MapNetworkReadyCondition surfaces the guest's IP-acquisition outcome on the CR
@@ -46,6 +50,16 @@ func MapNetworkReadyCondition(guest *swiftv1alpha1.SwiftGuest, pod *corev1.Pod, 
 		// condition must recover, not latch False forever.
 		setNetworkCondition(status, swiftv1alpha1.ConditionNetworkReady, true,
 			"IPAcquired", "guest acquired "+status.Network.PrimaryIP)
+		return
+	}
+	if guest.UsesExternalNetwork() {
+		// No lease is polled, so there is no timeout to report either.
+		meta.SetStatusCondition(&status.Conditions, metav1.Condition{
+			Type:    swiftv1alpha1.ConditionNetworkReady,
+			Status:  metav1.ConditionUnknown,
+			Reason:  reasonExternalNetwork,
+			Message: messageExternalNetwork,
+		})
 		return
 	}
 	raw, reported := pod.Annotations[PodAnnotationNetworkUnready]

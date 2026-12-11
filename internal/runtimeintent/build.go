@@ -31,6 +31,9 @@ type ResolvedGuest interface {
 	// GetPrimaryUDNInterface returns the OVN-Kubernetes primary-UDN interface
 	// (ovn-udn1) when the guest rides its namespace primary UDN (Model A), else "".
 	GetPrimaryUDNInterface() string
+	// IsExternalNetwork is true when the guest's addresses come from the
+	// networks it is attached to, not from in-pod DHCP.
+	IsExternalNetwork() bool
 	GetExposedPorts() []PortIntent
 	GetFilesystems() []FilesystemIntent
 	GetVhostUserDevices() []VhostUserDeviceIntent
@@ -90,6 +93,7 @@ func Build(rg ResolvedGuest) *RuntimeIntent {
 			DataDisks:           dataDisks,
 			NICs:                nics,
 			PrimaryUDNInterface: primaryUDN,
+			ExternalNetwork:     rg.IsExternalNetwork(),
 			Ports:               ports,
 			Filesystems:         filesystems,
 			VhostUserDevices:    vhostUserDevices,
@@ -145,6 +149,7 @@ func Build(rg ResolvedGuest) *RuntimeIntent {
 		DataDisks:           dataDisks,
 		NICs:                nics,
 		PrimaryUDNInterface: primaryUDN,
+		ExternalNetwork:     rg.IsExternalNetwork(),
 		Ports:               ports,
 		Filesystems:         filesystems,
 		VhostUserDevices:    vhostUserDevices,

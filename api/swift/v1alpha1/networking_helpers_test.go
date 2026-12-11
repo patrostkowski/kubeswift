@@ -69,3 +69,29 @@ func TestHasNodeLocalVirtioBackends(t *testing.T) {
 		})
 	}
 }
+
+func TestUsesExternalNetwork(t *testing.T) {
+	cases := []struct {
+		name string
+		ifs  []GuestInterface
+		want bool
+	}{
+		{"default guest", nil, false},
+		{"node-local only", []GuestInterface{{Name: "mgmt"}}, false},
+		{"node-local + NAD", []GuestInterface{{Name: "mgmt"}, {Name: "data", NetworkRef: ifaceNAD("n")}}, false},
+		{"single NAD", []GuestInterface{{Name: "prov", NetworkRef: ifaceNAD("n")}}, true},
+		{"two NADs", []GuestInterface{{Name: "a", NetworkRef: ifaceNAD("n")}, {Name: "b", Type: InterfaceTypeBridge, NetworkRef: ifaceNAD("m")}}, true},
+		{"NAD + sriov", []GuestInterface{{Name: "a", NetworkRef: ifaceNAD("n")}, {Name: "vf", Type: InterfaceTypeSRIOV, NetworkRef: ifaceNAD("s")}}, true},
+		{"explicit primary on NAD", []GuestInterface{{Name: "p", Primary: true, NetworkRef: ifaceNAD("n")}}, false},
+		{"sriov only", []GuestInterface{{Name: "vf", Type: InterfaceTypeSRIOV, NetworkRef: ifaceNAD("s")}}, false},
+		{"vhost-user only", []GuestInterface{{Name: "vu", Type: InterfaceTypeVhostUser, Socket: "/s"}}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			g := &SwiftGuest{Spec: SwiftGuestSpec{Interfaces: tc.ifs}}
+			if got := g.UsesExternalNetwork(); got != tc.want {
+				t.Errorf("UsesExternalNetwork = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

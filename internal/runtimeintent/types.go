@@ -57,6 +57,10 @@ type RuntimeIntent struct {
 	// IP (OVN port_security pins them), and eth0 stays on the cluster default for
 	// the swiftletd->apiserver control path. Empty for every other networking mode.
 	PrimaryUDNInterface string `json:"primaryUDNInterface,omitempty"`
+	// ExternalNetwork is true when every bridge NIC rides a NAD and none is
+	// primary: the launcher runs no primary DHCP, NAT or lease poller, and the
+	// attached network serves the guest's addresses (e.g. an external PXE server).
+	ExternalNetwork bool `json:"externalNetwork,omitempty"`
 	// Ports declares service ports to expose from the guest's primary NIC
 	// (service exposure). When non-empty,
 	// network-init.sh pins the primary VM IP and installs an in-pod DNAT

@@ -107,11 +107,27 @@ spec:
     name: default
   storage:
     volumeMode: Filesystem
+  interfaces:
+  - name: provisioning
+    networkRef:
+      name: provisioning
+    mac: "52:54:00:00:10:01"
   runPolicy: Running
 ```
 
-> A guest whose only NIC is on a NAD without IPAM (an external DHCP/PXE server on that network) does not start yet:
-> the launcher still expects a primary NIC it serves DHCP on. Support for that layout is planned.
+### External network
+
+When a guest's bridge interfaces all ride NADs and none sets `primary: true`, KubeSwift does not manage its network:
+the launcher runs no DHCP or NAT for it, and the networks it is attached to serve its addresses (for example an
+external DHCP/PXE server, as in the example above).
+
+- `NetworkReady` is `Unknown` with reason `ExternalNetwork`: KubeSwift does not discover the guest's IP, so
+  `status.network` has no address.
+- `spec.network.ports` is rejected: ports need a KubeSwift-managed primary NIC.
+- Prefer a NAD **without IPAM**. A NAD with IPAM still gets an in-pod dnsmasq that hands the NAD's address to the
+  guest, which races an external DHCP server on the same network.
+- Marking a NAD interface `primary: true` is different: that is primary-on-NAD, which needs IPAM and keeps the in-pod
+  DHCP.
 
 ### GPU boot example
 

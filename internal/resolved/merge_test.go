@@ -224,3 +224,26 @@ func TestMerge_NestedVirtualization(t *testing.T) {
 		}
 	}
 }
+
+func TestMerge_ExternalNetwork(t *testing.T) {
+	guestClass := &swiftv1alpha1.SwiftGuestClass{Spec: swiftv1alpha1.SwiftGuestClassSpec{CPU: resource.MustParse("2"), Memory: resource.MustParse("2Gi"), RootDisk: swiftv1alpha1.RootDiskSpec{Size: resource.MustParse("10Gi"), Format: swiftv1alpha1.DiskFormatRaw}}}
+	guest := &swiftv1alpha1.SwiftGuest{
+		ObjectMeta: metav1.ObjectMeta{Name: "pxe", Namespace: "ns"},
+		Spec: swiftv1alpha1.SwiftGuestSpec{
+			BlankRootDisk: &swiftv1alpha1.BlankRootDiskSource{},
+			GuestClassRef: corev1.LocalObjectReference{Name: "gc"},
+			Interfaces: []swiftv1alpha1.GuestInterface{
+				{Name: "prov", NetworkRef: &swiftv1alpha1.NetworkReference{Name: "provisioning"}, MAC: "52:54:00:00:10:01"},
+			},
+		},
+	}
+
+	rg := Merge(guest, guestClass, nil, nil)
+	if !rg.IsExternalNetwork() {
+		t.Error("IsExternalNetwork = false, want true for a NAD-only guest")
+	}
+	nics := rg.GetNICs()
+	if len(nics) != 1 || nics[0].Primary || nics[0].MultusInterface != "net1" || nics[0].MAC != "52:54:00:00:10:01" {
+		t.Errorf("NICs = %+v, want one non-primary NIC on net1 with the pinned MAC", nics)
+	}
+}

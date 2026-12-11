@@ -429,6 +429,27 @@ func (g *SwiftGuest) UsesBlankRootDisk() bool {
 	return g.Spec.BlankRootDisk != nil
 }
 
+// UsesExternalNetwork reports whether the guest's network is managed outside
+// KubeSwift: it has bridge interfaces, all on NADs, and none is primary. Such a
+// guest gets no in-pod DHCP or NAT; the attached network serves its addresses.
+func (g *SwiftGuest) UsesExternalNetwork() bool {
+	hasBridge := false
+	for i := range g.Spec.Interfaces {
+		iface := &g.Spec.Interfaces[i]
+		if iface.Primary {
+			return false
+		}
+		if iface.Type != "" && iface.Type != InterfaceTypeBridge {
+			continue
+		}
+		if iface.NetworkRef == nil {
+			return false
+		}
+		hasBridge = true
+	}
+	return hasBridge
+}
+
 // PrimaryInterface returns the guest's primary network interface, or nil when
 // the guest has no interfaces (the default single node-local NIC) or none
 // qualifies. The primary is the interface with Primary=true; if none is marked,

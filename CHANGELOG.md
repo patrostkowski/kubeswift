@@ -18,6 +18,14 @@ All notable changes to KubeSwift are documented here.
   seed-record and ownership rules as cloned root disks. Not supported with GPU
   passthrough or a `sharedBaseDisk` class. `kubeswift_guests_by_boot_source`
   gains `source="blank"`. Docs: docs/api/swiftguest.md
+- External network for SwiftGuests whose bridge interfaces all ride NADs with
+  none primary. Such a guest used to fail at launcher start (`No IP on br0`);
+  now the launcher runs no primary DHCP, NAT or lease poller for it, and the
+  attached networks (for example an external DHCP/PXE server) serve its
+  addresses. `NetworkReady` is `Unknown` with reason `ExternalNetwork` instead
+  of a false `DHCPTimeout`, and `spec.network.ports` is rejected for it. The
+  runtime intent gains `externalNetwork`, so launchers start with the new
+  swiftletd image. Docs: docs/api/swiftguest.md
 
 ## [v0.31.0] — 2026-12-11
 

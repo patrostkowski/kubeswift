@@ -76,6 +76,7 @@ func Merge(
 
 	// Copy interfaces from SwiftGuest spec for multi-NIC support.
 	rg.Interfaces = guest.Spec.Interfaces
+	rg.ExternalNetwork = guest.UsesExternalNetwork()
 
 	// Copy the network binding + declarative service ports (service exposure).
 	rg.NetworkSpec = guest.Spec.Network
