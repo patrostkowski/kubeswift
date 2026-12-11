@@ -21,6 +21,7 @@ resources:
   - bases/snapshot.kubeswift.io_swiftsnapshotschedules.yaml
   - bases/migration.kubeswift.io_swiftmigrations.yaml
   - bases/fleet.kubeswift.io_clusters.yaml
+  - bases/bmc.kubeswift.io_swiftguestbmcs.yaml
   - bases/sandbox.kubeswift.io_swiftartifactplacements.yaml
   - bases/sandbox.kubeswift.io_swiftartifactverificationpolicies.yaml
   - bases/sandbox.kubeswift.io_swiftartifactexportpolicies.yaml

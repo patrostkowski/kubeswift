@@ -43,6 +43,22 @@ All notable changes to KubeSwift are documented here.
   guest label (so it also restarts a live-migrated `<guest>-mig-<uid>` pod) and
   powers on a guest that shut down from inside. `swiftctl stop` and
   `swiftctl restart` gain `--force`. Docs: docs/swiftctl.md
+- SwiftBMC: Redfish BMCs for SwiftGuests, a KubeVirtBMC equivalent so
+  bare-metal provisioners (Beskar7, Metal3, Ironic) can drive SwiftGuests as
+  fake hosts. New CRD `SwiftGuestBMC` (`bmc.kubeswift.io/v1alpha1`, short name
+  `sgbmc`) and binary `cmd/swiftbmc`. In controller mode it gives each BMC an
+  agent Deployment, a `<bmc>-swiftbmc` Service on port 80, a ServiceAccount and
+  a RoleBinding to the `kubeswift-swiftbmc-agent` ClusterRole. The agent
+  serves Redfish over HTTP with Basic auth from the BMC's Secret: the system
+  (power state, boot override, Ethernet interfaces), `ComputerSystem.Reset`
+  (On, ForceOn, GracefulShutdown, ForceOff, GracefulRestart, ForceRestart,
+  PowerCycle, PushPowerButton) mapped to `internal/actions`, and
+  `Boot.BootSourceOverrideTarget` None/Pxe/Hdd with Once/Continuous mapped to
+  `spec.boot.device`. A Once override ends when a later launcher has booted
+  from the network (annotation `bmc.kubeswift.io/boot-once-after-pod`); the
+  BMC's `BootOverrideExact` condition says whether the guest's rebootPolicy
+  is Terminate. Tested against gofish v0.28 with Beskar7's calls. Packaging
+  (image, chart, CI) follows.
 
 ## [v0.31.0] — 2026-12-11
 

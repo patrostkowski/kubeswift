@@ -2,6 +2,7 @@ package scheme
 
 import (
 	volumesnapshotv1 "github.com/kubernetes-csi/external-snapshotter/client/v8/apis/volumesnapshot/v1"
+	bmcv1alpha1 "github.com/kubeswift-io/kubeswift/api/bmc/v1alpha1"
 	fleetv1alpha1 "github.com/kubeswift-io/kubeswift/api/fleet/v1alpha1"
 	gpuv1alpha1 "github.com/kubeswift-io/kubeswift/api/gpu/v1alpha1"
 	imagev1alpha1 "github.com/kubeswift-io/kubeswift/api/image/v1alpha1"
@@ -67,6 +68,11 @@ func init() {
 	gvFleet := schema.GroupVersion{Group: "fleet.kubeswift.io", Version: "v1alpha1"}
 	Scheme.AddKnownTypes(gvFleet, &fleetv1alpha1.Cluster{}, &fleetv1alpha1.ClusterList{})
 	metav1.AddToGroupVersion(Scheme, gvFleet)
+	// bmc.kubeswift.io/v1alpha1: Redfish BMCs for SwiftGuests, reconciled by
+	// cmd/swiftbmc (not the controller-manager).
+	gvBMC := schema.GroupVersion{Group: bmcv1alpha1.GroupName, Version: bmcv1alpha1.Version}
+	Scheme.AddKnownTypes(gvBMC, &bmcv1alpha1.SwiftGuestBMC{}, &bmcv1alpha1.SwiftGuestBMCList{})
+	metav1.AddToGroupVersion(Scheme, gvBMC)
 	utilruntime.Must(volumesnapshotv1.AddToScheme(Scheme))
 	// resource.k8s.io/v1 (DRA): the DRA GPU allocation backend reads
 	// ResourceClaims back to discover the allocated device.
