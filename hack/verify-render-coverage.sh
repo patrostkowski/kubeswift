@@ -27,6 +27,7 @@ EXPECTED="DaemonSet/gpu-discovery
 DaemonSet/kubeswift-dra-driver
 Deployment/controller-manager
 Deployment/kubeswift-gateway
+Deployment/kubeswift-swiftbmc
 Deployment/kubeswift-ui"
 
 command -v helm >/dev/null || { echo "verify-render-coverage: helm not found" >&2; exit 1; }

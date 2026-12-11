@@ -414,6 +414,26 @@ gateway:
       cpu: 500m
       memory: 256Mi
 
+# SwiftBMC: Redfish BMCs for SwiftGuests (cmd/swiftbmc), so bare-metal
+# provisioners (Beskar7, Metal3, Ironic) can drive guests as fake hosts. Opt-in.
+# The controller gives each SwiftGuestBMC an agent Deployment and a Service on
+# port 80; agents run the same image and are bound, in their namespace, to the
+# kubeswift-swiftbmc-agent ClusterRole.
+swiftbmc:
+  enabled: false
+  image:
+    registry: ghcr.io/kubeswift-io/kubeswift
+    # Same as controllerManager; use tag: latest for local build+load.
+    tag: latest
+  replicas: 1
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
 # KubeSwift web console (the kubeswift-ui Angular app, served by nginx). Opt-in.
 # It talks to the gateway above, so enable gateway.enabled too (or point
 # ui.gateway.url at an externally reachable gateway). The kubeswift-ui image is

@@ -180,6 +180,19 @@ still adds that component in any role. See [`docs/ui/gateway.md`](../../docs/ui/
 | `gateway.ingress.tls` | Raw `tls[]` escape hatch (honored only when `tlsAuto.enabled=false`) | `[]` |
 | `gateway.resources` | Requests/limits | `50m`/`64Mi` … `500m`/`256Mi` |
 
+### SwiftBMC (Redfish BMCs)
+
+Redfish BMCs for SwiftGuests, so bare-metal provisioners (Beskar7, Metal3, Ironic) can drive guests as fake hosts. The
+controller gives each `SwiftGuestBMC` an agent Deployment (the same image) and a `<bmc>-swiftbmc` Service on port 80,
+bound in its namespace to the `kubeswift-swiftbmc-agent` ClusterRole.
+
+| Parameter | Description | Default |
+|---|---|---|
+| `swiftbmc.enabled` | Deploy the swiftbmc controller and the agent ClusterRole | `false` |
+| `swiftbmc.image.registry` / `.tag` | swiftbmc image, used by the controller and every agent | `ghcr.io/kubeswift-io/kubeswift` / `latest` |
+| `swiftbmc.replicas` | Controller replicas (leader-elected) | `1` |
+| `swiftbmc.resources` | Controller requests/limits | `10m`/`32Mi` … `200m`/`128Mi` |
+
 ### UI (web console)
 
 The `kubeswift-ui` app talks to the gateway, so enable `gateway.enabled` too (or

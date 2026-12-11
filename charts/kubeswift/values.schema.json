@@ -234,6 +234,15 @@
         "resources": {}
       }
     },
+    "swiftbmc": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {},
+        "image": { "$ref": "#/definitions/image" },
+        "replicas": {},
+        "resources": {}
+      }
+    },
     "ui": {
       "additionalProperties": false,
       "properties": {

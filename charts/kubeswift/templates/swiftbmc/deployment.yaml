@@ -1,0 +1,66 @@
+{{- if .Values.swiftbmc.enabled }}
+# swiftbmc controller: reconciles SwiftGuestBMCs, giving each guest a Redfish
+# agent Deployment (the same image, --mode=agent) and a Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubeswift-swiftbmc
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: kubeswift
+    app.kubernetes.io/component: swiftbmc
+spec:
+  replicas: {{ .Values.swiftbmc.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kubeswift
+      app.kubernetes.io/component: swiftbmc
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kubeswift
+        app.kubernetes.io/component: swiftbmc
+    spec:
+      serviceAccountName: kubeswift-swiftbmc
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: swiftbmc
+          image: {{ .Values.swiftbmc.image.registry }}/swiftbmc:{{ include "kubeswift.imageTag" (dict "tag" .Values.swiftbmc.image.tag "appVersion" .Chart.AppVersion) }}
+          args:
+            - --mode=controller
+            - --agent-image={{ .Values.swiftbmc.image.registry }}/swiftbmc:{{ include "kubeswift.imageTag" (dict "tag" .Values.swiftbmc.image.tag "appVersion" .Chart.AppVersion) }}
+            - --agent-cluster-role=kubeswift-swiftbmc-agent
+            - --leader-elect
+            - --health-probe-bind-address=:8081
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          ports:
+            - name: probes
+              containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: probes
+            initialDelaySeconds: 5
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: probes
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml .Values.swiftbmc.resources | nindent 12 }}
+{{- end }}

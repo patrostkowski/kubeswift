@@ -57,8 +57,16 @@ All notable changes to KubeSwift are documented here.
   `spec.boot.device`. A Once override ends when a later launcher has booted
   from the network (annotation `bmc.kubeswift.io/boot-once-after-pod`); the
   BMC's `BootOverrideExact` condition says whether the guest's rebootPolicy
-  is Terminate. Tested against gofish v0.28 with Beskar7's calls. Packaging
-  (image, chart, CI) follows.
+  is Terminate. Tested against gofish v0.28 with Beskar7's calls.
+- SwiftBMC packaging: image `ghcr.io/kubeswift-io/kubeswift/swiftbmc`
+  (`images/swiftbmc/Containerfile`, `make build-swiftbmc-image`, part of
+  `build-images`/`push-images`), and the chart toggle `swiftbmc.enabled`
+  (default `false`). It deploys the `kubeswift-swiftbmc` controller with its
+  ClusterRole (`bind` on the agent ClusterRole, never the agent's own
+  permissions), leader-election Role, and the `kubeswift-swiftbmc-agent`
+  ClusterRole each BMC's RoleBinding grants (patch SwiftGuests, delete their
+  launcher pods). CI and release workflows do not build or publish the image
+  yet.
 
 ## [v0.31.0] — 2026-12-11
 

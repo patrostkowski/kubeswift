@@ -1,0 +1,117 @@
+{{- if .Values.swiftbmc.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kubeswift-swiftbmc
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: kubeswift
+    app.kubernetes.io/component: swiftbmc
+---
+# The controller: SwiftGuestBMCs and the per-BMC agent objects in any namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubeswift-swiftbmc
+  labels:
+    app.kubernetes.io/name: kubeswift
+    app.kubernetes.io/component: swiftbmc
+rules:
+  - apiGroups: ["bmc.kubeswift.io"]
+    resources: ["swiftguestbmcs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["bmc.kubeswift.io"]
+    resources: ["swiftguestbmcs/status"]
+    verbs: ["get", "update", "patch"]
+  # Read only: the BootOverrideExact condition follows the guest's rebootPolicy.
+  - apiGroups: ["swift.kubeswift.io"]
+    resources: ["swiftguests"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services", "serviceaccounts"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  # bind, not the agent's own permissions: the controller may grant the agent
+  # ClusterRole in a RoleBinding without holding what it grants.
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["clusterroles"]
+    verbs: ["bind"]
+    resourceNames: ["kubeswift-swiftbmc-agent"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["events.k8s.io"]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubeswift-swiftbmc
+  labels:
+    app.kubernetes.io/name: kubeswift
+    app.kubernetes.io/component: swiftbmc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubeswift-swiftbmc
+subjects:
+  - kind: ServiceAccount
+    name: kubeswift-swiftbmc
+    namespace: {{ .Values.namespace }}
+---
+# Leader election, in the controller's own namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kubeswift-swiftbmc-leader-election
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: kubeswift
+    app.kubernetes.io/component: swiftbmc
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubeswift-swiftbmc-leader-election
+  namespace: {{ .Values.namespace }}
+  labels:
+    app.kubernetes.io/name: kubeswift
+    app.kubernetes.io/component: swiftbmc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubeswift-swiftbmc-leader-election
+subjects:
+  - kind: ServiceAccount
+    name: kubeswift-swiftbmc
+    namespace: {{ .Values.namespace }}
+---
+# The agent: one guest and its launcher pods. Bound per BMC by a RoleBinding in
+# the BMC's namespace, so it reaches nothing outside that namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubeswift-swiftbmc-agent
+  labels:
+    app.kubernetes.io/name: kubeswift
+    app.kubernetes.io/component: swiftbmc-agent
+rules:
+  # patch: runPolicy (power), spec.boot.device and the Once annotation.
+  - apiGroups: ["swift.kubeswift.io"]
+    resources: ["swiftguests"]
+    verbs: ["get", "list", "watch", "patch"]
+  # delete: stop and restart replace the launcher pod.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "delete"]
+{{- end }}
